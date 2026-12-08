@@ -2,7 +2,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais registradas; o código começa agora.
+> **Status:** fundação. Decisões iniciais registradas e esqueleto da linha de comando.
 
 ## A pergunta
 
@@ -26,6 +26,16 @@ pedido → Planner (spec, plano e tarefas) → você aprova → Tester (testes d
 ## Regras que nunca quebram
 
 A constituição da fábrica é uma lista curta de regras, cada uma verificada por um mecanismo (teste, permissão ou configuração), e não por instrução no prompt: o sandbox não tem rede nem credenciais, o agente não edita os testes que o avaliam, a aprovação humana vale só para a versão exata aprovada, e assim por diante. Ver o [ADR 3](docs/adr/0003-constituicao.md).
+
+## Como rodar
+
+Precisa de JDK 25 (se a máquina não tiver, o Gradle baixa).
+
+| Comando | O que faz |
+| --- | --- |
+| `./gradlew test` | Testes rápidos |
+| `./gradlew build` | Tudo: testes rápidos, testes de integração e o jar |
+| `java -jar build/libs/fabrica-agentica.jar --help` | Mostra os comandos da fábrica |
 
 ## Documentação
 
