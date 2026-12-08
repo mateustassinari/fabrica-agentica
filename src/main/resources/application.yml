@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: fabrica
+  main:
+    # Linha de comando: sem servidor web e sem o banner do Spring na saída.
+    web-application-type: none
+    banner-mode: off
+logging:
+  level:
+    # A saída do terminal é do comando; logs do Spring só em caso de problema.
+    root: warn
