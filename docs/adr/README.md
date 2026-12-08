@@ -1,0 +1,9 @@
+# Decisões de arquitetura
+
+Cada decisão importante fica registrada num ADR (*Architecture Decision Record*): o contexto, a decisão, as alternativas consideradas e as consequências. Um ADR aceito não é editado depois; se a decisão mudar, um ADR novo substitui o antigo. Os números seguem a ordem em que os ADRs são escritos.
+
+| Nº | Decisão | Status | Data |
+| --- | --- | --- | --- |
+| 1 | [Orquestrador em Java 25, com Spring Boot sem web e linha de comando](0001-java-spring-boot-cli.md) | Aceita | 8/12/2026 |
+| 2 | [Workflow em código, com o modelo só dentro dos papéis](0002-workflow-em-codigo.md) | Aceita | 8/12/2026 |
+| 3 | [Constituição da fábrica, com cada regra verificada por mecanismo](0003-constituicao.md) | Aceita | 8/12/2026 |

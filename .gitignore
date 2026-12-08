@@ -1,0 +1,28 @@
+# Build
+build/
+.gradle/
+out/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+application-local.yml
+.claude/settings.local.json
+
+# Sistema
+.DS_Store
+*:Zone.Identifier
+
+# Arquivos pessoais (fora do repositório público)
+CLAUDE.md
+.claude/
+docs/private/
