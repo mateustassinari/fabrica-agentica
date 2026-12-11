@@ -7,6 +7,8 @@ import net.ltgt.gradle.errorprone.errorprone
 plugins {
     java
     `jvm-test-suite`
+    // Fakes das portas e testes de contrato em src/testFixtures, usados pelas duas suítes.
+    `java-test-fixtures`
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.errorprone)
 }
@@ -33,6 +35,11 @@ dependencies {
     // Error Prone: checagens extras do compilador; NullAway é uma delas.
     errorprone(libs.errorprone.core)
     errorprone(libs.nullaway)
+
+    testFixturesImplementation(platform(libs.spring.boot.bom))
+    testFixturesImplementation(libs.jspecify)
+    testFixturesImplementation(libs.junit.jupiter)
+    testFixturesImplementation(libs.assertj.core)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.junit.jupiter)

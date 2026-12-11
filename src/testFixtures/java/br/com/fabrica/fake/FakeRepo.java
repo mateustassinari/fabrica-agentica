@@ -1,0 +1,95 @@
+package br.com.fabrica.fake;
+
+import br.com.fabrica.application.port.RepoPort;
+import br.com.fabrica.domain.WorkspacePath;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * Repositório sem Git: cada revisão é um mapa de arquivos, copiado para uma pasta temporária do teste.
+ * O diff compara a pasta com o mapa original.
+ */
+public final class FakeRepo implements RepoPort {
+
+    private final Path root;
+    private final Map<String, SortedMap<WorkspacePath, String>> revisions = new HashMap<>();
+    private final Map<Path, SortedMap<WorkspacePath, String>> checkouts = new HashMap<>();
+
+    /** @param root pasta temporária do teste ({@code @TempDir}), apagada pelo JUnit */
+    public FakeRepo(Path root) {
+        this.root = root;
+    }
+
+    public FakeRepo revision(String repository, String revision, Map<String, String> files) {
+        var content = new TreeMap<WorkspacePath, String>();
+        files.forEach((path, text) -> content.put(new WorkspacePath(path), text));
+        revisions.put(repository + "@" + revision, content);
+        return this;
+    }
+
+    @Override
+    public Path checkout(String repository, String revision) {
+        var files = revisions.get(repository + "@" + revision);
+        if (files == null) {
+            throw new IllegalArgumentException("Revisão não existe: " + repository + "@" + revision);
+        }
+        try {
+            Path workspace = Files.createTempDirectory(root, "workspace");
+            for (var file : files.entrySet()) {
+                Path target = workspace.resolve(file.getKey().value());
+                Files.createDirectories(target.getParent());
+                Files.writeString(target, file.getValue());
+            }
+            checkouts.put(workspace, files);
+            return workspace;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public Diff diff(Path workspace) {
+        var before = checkouts.get(workspace);
+        if (before == null) {
+            throw new IllegalArgumentException("Pasta que não veio deste repositório: " + workspace);
+        }
+        var after = read(workspace);
+        var paths = new TreeSet<>(before.keySet());
+        paths.addAll(after.keySet());
+
+        List<WorkspacePath> changed = new ArrayList<>();
+        var patch = new StringBuilder();
+        for (WorkspacePath path : paths) {
+            String old = before.get(path);
+            String current = after.get(path);
+            if (old == null || !old.equals(current)) {
+                changed.add(path);
+                patch.append("=== ").append(path).append('\n')
+                        .append(current == null ? "(apagado)" : current).append('\n');
+            }
+        }
+        return new Diff(changed, patch.toString());
+    }
+
+    private static SortedMap<WorkspacePath, String> read(Path workspace) {
+        var files = new TreeMap<WorkspacePath, String>();
+        try (var walk = Files.walk(workspace)) {
+            for (Path file : walk.filter(Files::isRegularFile).toList()) {
+                String relative = workspace.relativize(file).toString().replace('\\', '/');
+                files.put(new WorkspacePath(relative), Files.readString(file));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return files;
+    }
+}
