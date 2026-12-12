@@ -1,0 +1,21 @@
+# Termos do domínio dos alvos que não podem aparecer no código da fábrica (constituição, F11).
+# A fábrica é genérica: nada no código pode ter sido ajustado para as tarefas do experimento.
+#
+# Um termo por linha, sem acento e em minúsculas. O teste procura cada termo como palavra
+# inteira, também dentro de nomes em camelCase (SeatLabel acha "seat"), e aceita o plural com "s".
+
+# Ingressos (o sistema que já existe)
+ingresso
+ticket
+assento
+seat
+lote
+plateia
+
+# Envio e rastreio de encomendas (o sistema novo)
+encomenda
+rastreio
+remetente
+destinatario
+parcel
+shipment

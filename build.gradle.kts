@@ -44,6 +44,8 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj.core)
+    // Regras de arquitetura da constituição (F1 a F5, F9, F10).
+    testImplementation(libs.archunit.junit6)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
