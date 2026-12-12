@@ -1,8 +1,10 @@
 # Fábrica Agêntica
 
+[![CI](https://github.com/mateustassinari/fabrica-agentica/actions/workflows/ci.yml/badge.svg)](https://github.com/mateustassinari/fabrica-agentica/actions/workflows/ci.yml)
+
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais registradas e esqueleto da linha de comando.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes e CI.
 
 ## A pergunta
 
@@ -36,6 +38,8 @@ Precisa de JDK 25 (se a máquina não tiver, o Gradle baixa).
 | `./gradlew test` | Testes rápidos |
 | `./gradlew build` | Tudo: testes rápidos, testes de integração e o jar |
 | `java -jar build/libs/fabrica-agentica.jar --help` | Mostra os comandos da fábrica |
+
+O mesmo `./gradlew build` roda no GitHub Actions a cada push na `main` e a cada pull request.
 
 ## Documentação
 
