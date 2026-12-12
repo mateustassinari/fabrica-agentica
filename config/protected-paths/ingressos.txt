@@ -1,0 +1,33 @@
+# Caminhos que o agente não pode alterar no repositório ingressos (o sistema que já existe).
+# O Verificador recusa o diff que tocar um deles (constituição, F7).
+#
+# Um padrão por linha: * vale dentro de uma pasta, ** atravessa pastas, ? vale um caractere.
+# Esta lista fica no repositório da fábrica, e não no alvo, para o agente não poder editá-la.
+#
+# Os testes que já existem no alvo também são protegidos. Essa regra depende de saber quais
+# arquivos existiam no checkout, e entra com o Verificador.
+
+# CI e instruções dos agentes
+.github/**
+.claude/**
+AGENTS.md
+CLAUDE.md
+
+# Decisões de arquitetura: só uma pessoa decide
+docs/adr/**
+
+# Build: versões, plugins e wrapper
+gradle/**
+gradlew
+gradlew.bat
+settings.gradle.kts
+build-logic/**
+
+# Regras de arquitetura e apoio aos testes
+libs/architecture/**
+libs/testing/**
+
+# Fora da tarefa: o experimento trabalha só no módulo de catálogo
+services/inventory/**
+services/queue/**
+infra/**

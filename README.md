@@ -25,7 +25,7 @@ pedido → Planner (spec, plano e tarefas) → você aprova → Tester (testes d
 
 ## Regras que nunca quebram
 
-A constituição da fábrica é uma lista curta de regras, cada uma verificada por um mecanismo (teste, permissão ou configuração), e não por instrução no prompt: o sandbox não tem rede nem credenciais, o agente não edita os testes que o avaliam, a aprovação humana vale só para a versão exata aprovada, e assim por diante. Ver o [ADR 3](docs/adr/0003-constituicao.md).
+A constituição da fábrica é uma lista curta de regras, cada uma verificada por um mecanismo (teste, permissão ou configuração), e não por instrução no prompt: o sandbox não tem rede nem credenciais, o agente não edita os testes que o avaliam, a aprovação humana vale só para a versão exata aprovada, e assim por diante. A lista, o teste de cada regra e o que ainda está pendente ficam em [`CONSTITUTION.md`](CONSTITUTION.md); a decisão, no [ADR 3](docs/adr/0003-constituicao.md).
 
 ## Como rodar
 
