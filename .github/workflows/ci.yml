@@ -1,0 +1,45 @@
+# Roda o build completo a cada push na main e a cada pull request:
+# testes rápidos, testes de integração e a constituição (ConstitutionTest).
+# Uma regra quebrada aparece como falha no próprio PR, antes do merge.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# O workflow só lê o repositório: nenhum passo pode escrever, comentar ou fazer merge.
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR cancela o build anterior, que já ficou velho.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Instalar o JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Também confere se o gradle-wrapper.jar é um dos publicados pelo Gradle.
+      # Cache "basic": a implementação aberta, sobre o cache do próprio GitHub.
+      - name: Preparar o Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Build e testes
+        run: ./gradlew build
