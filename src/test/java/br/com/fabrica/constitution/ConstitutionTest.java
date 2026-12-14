@@ -194,7 +194,12 @@ class ConstitutionTest {
                 "gradle/libs.versions.toml",
                 "build-logic/src/main/kotlin/ingressos.java-conventions.gradle.kts",
                 "libs/architecture/src/main/java/ArchitectureRules.java",
-                "services/inventory/src/main/java/Hold.java"))
+                "services/inventory/src/main/java/Hold.java",
+                "services/principal/checkout/src/main/java/CheckoutSaga.java",
+                "services/principal/payment/src/main/java/PspWebhookController.java",
+                "services/notification/src/main/kotlin/EmailQueueWorker.kt",
+                "services/fake-psp/src/main/java/PspService.java",
+                "libs/outbox/src/main/java/OutboxPublisher.java"))
                 .allMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
         assertThat(protectedPaths.protects(
                 new WorkspacePath("services/principal/catalog/src/main/java/Event.java"))).isFalse();

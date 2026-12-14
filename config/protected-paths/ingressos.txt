@@ -27,7 +27,13 @@ build-logic/**
 libs/architecture/**
 libs/testing/**
 
-# Fora da tarefa: o experimento trabalha só no módulo de catálogo
+# Fora da tarefa: o experimento trabalha só no módulo de catálogo.
+# Lista do que é proibido: cada serviço ou módulo novo do alvo precisa entrar aqui.
+libs/outbox/**
 services/inventory/**
 services/queue/**
+services/principal/checkout/**
+services/principal/payment/**
+services/notification/**
+services/fake-psp/**
 infra/**
