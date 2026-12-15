@@ -199,10 +199,19 @@ class ConstitutionTest {
                 "services/principal/payment/src/main/java/PspWebhookController.java",
                 "services/notification/src/main/kotlin/EmailQueueWorker.kt",
                 "services/fake-psp/src/main/java/PspService.java",
-                "libs/outbox/src/main/java/OutboxPublisher.java"))
+                "libs/outbox/src/main/java/OutboxPublisher.java",
+                "services/principal/catalog/build.gradle.kts",
+                "gradle.properties",
+                "buildSrc/src/main/kotlin/Plugin.kt",
+                ".gitattributes",
+                "services/principal/src/test/java/ArchitectureTest.java",
+                "services/principal/src/main/resources/application.yml"))
                 .allMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
-        assertThat(protectedPaths.protects(
-                new WorkspacePath("services/principal/catalog/src/main/java/Event.java"))).isFalse();
+        assertThat(List.of(
+                "services/principal/catalog/src/main/java/Event.java",
+                "services/principal/catalog/src/test/java/EventTest.java",
+                "libs/shared/src/main/java/Money.java"))
+                .noneMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
     }
 
     // F8: aprovação humana vale só para o hash aprovado
