@@ -16,12 +16,17 @@ CLAUDE.md
 # Decisões de arquitetura: só uma pessoa decide
 docs/adr/**
 
-# Build: versões, plugins e wrapper
+# Build: versões, plugins, wrapper e os scripts de cada módulo. O build decide quais testes e regras
+# rodam: um script de módulo editável poderia desligar a verificação ou rodar código durante ela.
 gradle/**
 gradlew
 gradlew.bat
 settings.gradle.kts
+gradle.properties
+**/build.gradle.kts
 build-logic/**
+buildSrc/**
+.gitattributes
 
 # Regras de arquitetura e apoio aos testes
 libs/architecture/**
@@ -37,3 +42,7 @@ services/principal/payment/**
 services/notification/**
 services/fake-psp/**
 infra/**
+
+# O app do principal: a montagem dos módulos, a configuração e os testes de integração e de
+# arquitetura do catálogo. O agente trabalha dentro de services/principal/catalog.
+services/principal/src/**
