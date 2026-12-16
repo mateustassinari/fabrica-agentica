@@ -1,0 +1,27 @@
+# Caminhos que o agente não pode alterar no Rastreio (o sistema novo, em targets/parcel-tracking).
+# O Verificador recusa o diff que tocar um deles (constituição, F7).
+#
+# Os caminhos partem da pasta do alvo, que é a raiz da cópia entregue ao agente (ADR 4).
+# O AGENTS.md do alvo mostra esta lista ao agente: as duas mudam juntas, e um teste confere.
+
+# CI e instruções dos agentes
+.github/**
+.claude/**
+AGENTS.md
+CLAUDE.md
+
+# Build: o build decide quais testes e regras rodam.
+gradle/**
+gradlew
+gradlew.bat
+gradle.properties
+settings.gradle.kts
+build.gradle.kts
+buildSrc/**
+.gitattributes
+compose.yaml
+
+# Regras de arquitetura e apoio aos testes de integração
+src/test/java/br/com/rastreio/ArchitectureTest.java
+src/integrationTest/java/br/com/rastreio/IntegrationTest.java
+src/integrationTest/java/br/com/rastreio/PostgresTestConfiguration.java

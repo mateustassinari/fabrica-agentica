@@ -104,3 +104,12 @@ tasks.withType<Test>().configureEach {
     // Cada JVM de teste com heap limitado: a máquina tem pouca RAM.
     maxHeapSize = "512m"
 }
+
+tasks.test {
+    // A constituição lê estes arquivos direto do disco. Sem declarar aqui, o Gradle daria o teste como
+    // já feito quando só um deles mudasse.
+    inputs.dir("config").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("src/main/java").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree("targets") { exclude("*/build/**", "*/.gradle/**") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

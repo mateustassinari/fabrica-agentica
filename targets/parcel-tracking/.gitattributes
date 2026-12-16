@@ -1,0 +1,4 @@
+# Scripts do wrapper com o fim de linha certo em qualquer sistema
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

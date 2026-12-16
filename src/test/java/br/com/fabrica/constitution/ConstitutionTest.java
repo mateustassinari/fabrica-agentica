@@ -167,6 +167,8 @@ class ConstitutionTest {
     // F7: caminhos protegidos não são editáveis pelo agente
 
     private static final Path INGRESSOS_PROTECTED_PATHS = Path.of("config/protected-paths/ingressos.txt");
+    private static final Path PARCEL_TRACKING_PROTECTED_PATHS = Path.of("config/protected-paths/parcel-tracking.txt");
+    private static final Path PARCEL_TRACKING = Path.of("targets/parcel-tracking");
 
     @Test
     void F7_diffTouchingProtectedPathIsDetected(@TempDir Path root) throws IOException {
@@ -212,6 +214,60 @@ class ConstitutionTest {
                 "services/principal/catalog/src/test/java/EventTest.java",
                 "libs/shared/src/main/java/Money.java"))
                 .noneMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
+    }
+
+    @Test
+    void F7_parcelTrackingListProtectsRulesAndLeavesTheTaskOpen() throws IOException {
+        var protectedPaths = ProtectedPaths.parse(Files.readString(PARCEL_TRACKING_PROTECTED_PATHS));
+
+        assertThat(List.of(
+                ".github/workflows/ci.yml",
+                "AGENTS.md",
+                "build.gradle.kts",
+                "gradle/libs.versions.toml",
+                "buildSrc/src/main/kotlin/Plugin.kt",
+                "src/test/java/br/com/rastreio/ArchitectureTest.java",
+                "src/integrationTest/java/br/com/rastreio/PostgresTestConfiguration.java"))
+                .allMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
+        assertThat(List.of(
+                "src/main/java/br/com/rastreio/domain/Example.java",
+                "src/main/resources/db/migration/V1__create_example.sql",
+                "src/test/java/br/com/rastreio/domain/ExampleTest.java",
+                "src/integrationTest/java/br/com/rastreio/ExampleIT.java"))
+                .noneMatch(path -> protectedPaths.protects(new WorkspacePath(path)));
+    }
+
+    /** O agente lê a lista no AGENTS.md do alvo; o Verificador usa a da fábrica. As duas precisam ser iguais. */
+    @Test
+    void F7_parcelTrackingAgentsFileShowsTheProtectedPaths() throws IOException {
+        String agents = Files.readString(PARCEL_TRACKING.resolve("AGENTS.md"));
+        String[] blocks = agents.substring(agents.indexOf("## Proibido")).split("```", -1);
+
+        assertThat(blocks[1].strip().lines())
+                .containsExactlyElementsOf(Files.readAllLines(PARCEL_TRACKING_PROTECTED_PATHS).stream()
+                        .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                        .toList());
+    }
+
+    /** O agente lê tudo o que está na pasta do alvo: nada ali pode contar que existe um experimento (ADR 4). */
+    @Test
+    void parcelTrackingFilesDoNotMentionTheFactory() throws IOException {
+        var revealing = Set.of("fabrica", "experimento", "gabarito", "hold", "esqueleto");
+        var found = new TreeSet<String>();
+        try (var files = Files.walk(PARCEL_TRACKING)) {
+            for (Path file : files.filter(Files::isRegularFile).filter(ConstitutionTest::isWrittenByHand).toList()) {
+                for (String word : termsIn(Files.readString(file), revealing)) {
+                    found.add(PARCEL_TRACKING.relativize(file) + ": " + word);
+                }
+            }
+        }
+        assertThat(found).as("menções à fábrica ou ao experimento nos arquivos do alvo").isEmpty();
+    }
+
+    /** Deixa de fora o que o Gradle gera ({@code build/}, {@code .gradle/}) e o jar do wrapper, que é binário. */
+    private static boolean isWrittenByHand(Path file) {
+        Path relative = PARCEL_TRACKING.relativize(file);
+        return !relative.startsWith("build") && !relative.startsWith(".gradle") && !file.toString().endsWith(".jar");
     }
 
     // F8: aprovação humana vale só para o hash aprovado
