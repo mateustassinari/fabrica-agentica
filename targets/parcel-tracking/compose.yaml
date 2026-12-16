@@ -1,0 +1,30 @@
+# Banco local para rodar a aplicação na máquina. Os testes não usam este arquivo: sobem o próprio container.
+#
+#   docker compose up -d
+#   docker compose down        # para (mantém os dados)
+#   docker compose down -v     # para e apaga os dados
+
+name: parcel-tracking
+
+services:
+  postgres:
+    # Mesma imagem dos testes de integração.
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: tracking
+      POSTGRES_USER: tracking
+      # Senha só para a máquina local; a porta fica presa ao 127.0.0.1.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracking"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

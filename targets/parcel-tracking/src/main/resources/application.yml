@@ -1,0 +1,24 @@
+server:
+  # Só a própria máquina alcança a aplicação. Em outro ambiente, SERVER_ADDRESS=0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+spring:
+  application:
+    name: parcel-tracking
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # Valores para a máquina local (compose.yaml); em outro ambiente, vêm das variáveis.
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/tracking}
+    username: ${DB_USER:tracking}
+    password: ${DB_PASSWORD:local-dev}
+  jpa:
+    # Sem consultas disparadas na hora de montar a resposta: tudo é lido dentro da transação.
+    open-in-view: false
+    hibernate:
+      # O Flyway cria as tabelas; o Hibernate só confere se as entidades batem com elas.
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true

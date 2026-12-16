@@ -7,3 +7,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 1 | [Orquestrador em Java 25, com Spring Boot sem web e linha de comando](0001-java-spring-boot-cli.md) | Aceita | 8/12/2026 |
 | 2 | [Workflow em código, com o modelo só dentro dos papéis](0002-workflow-em-codigo.md) | Aceita | 8/12/2026 |
 | 3 | [Constituição da fábrica, com cada regra verificada por mecanismo](0003-constituicao.md) | Aceita | 8/12/2026 |
+| 4 | [Dois alvos, com uma cópia isolada por execução](0004-dois-alvos-e-copia-isolada.md) | Aceita | 16/12/2026 |
