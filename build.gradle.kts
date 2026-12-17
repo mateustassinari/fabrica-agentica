@@ -29,6 +29,10 @@ dependencies {
     implementation(libs.spring.boot.starter)
     // Comandos de linha de comando (run, approve, resume, report).
     implementation(libs.picocli)
+    // Estado das execuções em SQLite (ADR 7): driver, consultas e migrações.
+    implementation(libs.sqlite.jdbc)
+    implementation(libs.spring.jdbc)
+    implementation(libs.flyway.core)
     // Anotações de nulidade (@Nullable) usadas pelo NullAway.
     implementation(libs.jspecify)
 
@@ -105,6 +109,15 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // Cada JVM de teste com heap limitado: a máquina tem pouca RAM.
     maxHeapSize = "512m"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+
+tasks.bootJar {
+    manifest {
+        // O driver do SQLite carrega código nativo. Sem isto, o Java avisa a cada comando, e uma versão
+        // futura vai bloquear.
+        attributes("Enable-Native-Access" to "ALL-UNNAMED")
+    }
 }
 
 tasks.test {

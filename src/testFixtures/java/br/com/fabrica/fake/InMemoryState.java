@@ -20,6 +20,10 @@ public final class InMemoryState implements StatePort {
     @Override
     public void save(Transition transition) {
         Run run = transition.run();
+        Run saved = runs.get(run.id());
+        if (transition.event().from() != (saved == null ? null : saved.state())) {
+            throw new IllegalStateException("A transição não parte do estado gravado da execução " + run.id());
+        }
         runs.put(run.id(), run);
         events.computeIfAbsent(run.id(), id -> new ArrayList<>()).add(transition.event());
     }

@@ -22,6 +22,9 @@ nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
 jetcheck = { module = "org.jetbrains:jetCheck", version.ref = "jetcheck" }
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+flyway-core = { module = "org.flywaydb:flyway-core" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
