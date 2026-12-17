@@ -65,10 +65,10 @@ class FakesTest {
             session.writeFile(app, model.call(request(Role.BUILDER)).text());
             assertThat(session.exec(TEST, Duration.ofMinutes(1)).succeeded()).isTrue();
         }
-        state.save(created.run().moveTo(RunState.DONE, "verde", CLOCK.instant()));
+        state.save(created.run().moveTo(RunState.PLANNING, "começou", CLOCK.instant()));
 
         assertThat(repo.diff(workspace).changedFiles()).containsExactly(app);
-        assertThat(state.find(id)).get().extracting(Run::state).isEqualTo(RunState.DONE);
+        assertThat(state.find(id)).get().extracting(Run::state).isEqualTo(RunState.PLANNING);
         assertThat(telemetry.finished()).extracting("name", "parent", "failure").containsExactly(
                 tuple("iteration", "run", "testes vermelhos"),
                 tuple("run", null, null));

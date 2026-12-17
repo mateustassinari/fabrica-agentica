@@ -46,6 +46,8 @@ dependencies {
     testImplementation(libs.assertj.core)
     // Regras de arquitetura da constituição (F1 a F5, F9, F10).
     testImplementation(libs.archunit.junit6)
+    // Testes com sequências aleatórias, para a máquina de estados (ADR 6).
+    testImplementation(libs.jetcheck)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 

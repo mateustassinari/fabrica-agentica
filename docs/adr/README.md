@@ -9,3 +9,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 3 | [Constituição da fábrica, com cada regra verificada por mecanismo](0003-constituicao.md) | Aceita | 8/12/2026 |
 | 4 | [Dois alvos, com uma cópia isolada por execução](0004-dois-alvos-e-copia-isolada.md) | Aceita; autoria do material alterada pelo ADR 5 | 16/12/2026 |
 | 5 | [Material do experimento escrito com IA e revisado por uma pessoa](0005-autoria-do-material-do-experimento.md) | Aceita | 16/12/2026 |
+| 6 | [Quando a execução volta, insiste ou para](0006-quando-voltar-insistir-ou-parar.md) | Aceita | 16/12/2026 |

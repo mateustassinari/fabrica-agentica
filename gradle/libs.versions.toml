@@ -7,6 +7,7 @@ errorprone-plugin = "5.2.0"
 nullaway = "0.14.4"
 picocli = "4.7.7"
 archunit = "1.5.1"
+jetcheck = "0.3.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -20,6 +21,7 @@ errorprone-core = { module = "com.google.errorprone:error_prone_core", version.r
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
+jetcheck = { module = "org.jetbrains:jetCheck", version.ref = "jetcheck" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

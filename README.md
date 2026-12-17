@@ -4,7 +4,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI e a base do sistema novo do experimento.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento e as regras da máquina de estados. Ainda não chama um modelo.
 
 ## A pergunta
 
