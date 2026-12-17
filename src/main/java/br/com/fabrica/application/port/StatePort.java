@@ -10,7 +10,12 @@ import java.util.Optional;
 /** O estado salvo das execuções, que permite continuar depois de uma queda. */
 public interface StatePort {
 
-    /** Grava a execução e o evento juntos: ou os dois ficam salvos, ou nenhum. */
+    /**
+     * Grava a execução e o evento juntos: ou os dois ficam salvos, ou nenhum.
+     *
+     * @throws IllegalStateException se a transição não parte do estado gravado, porque outro comando já
+     *     avançou a execução, ou se a execução criada já existe
+     */
     void save(Transition transition);
 
     Optional<Run> find(RunId id);

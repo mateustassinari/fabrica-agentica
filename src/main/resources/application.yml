@@ -5,6 +5,10 @@ spring:
     # Linha de comando: sem servidor web e sem o banner do Spring na saída.
     web-application-type: none
     banner-mode: off
+fabrica:
+  state:
+    # Fora de qualquer repositório e da pasta em que o agente trabalha (ADR 7).
+    file: ${FABRICA_STATE_FILE:${user.home}/.fabrica/fabrica.db}
 logging:
   level:
     # A saída do terminal é do comando; logs do Spring só em caso de problema.
