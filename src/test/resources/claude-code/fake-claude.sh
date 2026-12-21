@@ -11,7 +11,7 @@ printf '%s\n' "$@" > "$dir/args"
 env > "$dir/env"
 pwd > "$dir/cwd"
 case "$(cat "$dir/scenario")" in
-    success) cat "$dir/success.jsonl" ;;
+    success) sed "s#/workspace#$(pwd)#g" "$dir/success.jsonl" ;;
     noisy) echo "aviso que não é JSON"; cat "$dir/success.jsonl" ;;
     limit) cat "$dir/usage-limit.jsonl"; exit 1 ;;
     crash) echo "falha ao iniciar" >&2; exit 3 ;;

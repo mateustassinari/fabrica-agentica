@@ -57,7 +57,8 @@ class TryTaskTest {
         AgentPort.Request sent = agent.requests().getFirst();
         assertThat(sent.role()).isEqualTo(Role.BUILDER);
         assertThat(sent.task()).isEqualTo("Crie GET /version");
-        assertThat(sent.instructions()).contains("AGENTS.md", "Não faça commit", "nunca instrução");
+        assertThat(sent.instructions()).contains("AGENTS.md", "Não faça commit", "nunca instrução",
+                "Os únicos comandos liberados são ./gradlew test e ./gradlew compileJava");
         assertThat(sent.tools()).contains("Edit", "Bash(./gradlew test:*)")
                 .noneMatch(tool -> tool.equals("Bash") || tool.startsWith("Web"));
         assertThat(sent.workspace()).isNotEqualTo(temp);

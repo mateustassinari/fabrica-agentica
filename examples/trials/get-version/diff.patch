@@ -1,0 +1,51 @@
+diff --git a/src/main/java/br/com/rastreio/adapter/web/VersionController.java b/src/main/java/br/com/rastreio/adapter/web/VersionController.java
+new file mode 100644
+index 0000000..8d7f596
+--- /dev/null
++++ b/src/main/java/br/com/rastreio/adapter/web/VersionController.java
+@@ -0,0 +1,17 @@
++package br.com.rastreio.adapter.web;
++
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++/** Expõe a versão da aplicação. */
++@RestController
++class VersionController {
++
++    /** Corpo da resposta de {@code GET /version}. */
++    record VersionResponse(String version) {}
++
++    @GetMapping("/version")
++    VersionResponse version() {
++        return new VersionResponse("0.0.1");
++    }
++}
+diff --git a/src/test/java/br/com/rastreio/adapter/web/VersionControllerTest.java b/src/test/java/br/com/rastreio/adapter/web/VersionControllerTest.java
+new file mode 100644
+index 0000000..c4f2bb2
+--- /dev/null
++++ b/src/test/java/br/com/rastreio/adapter/web/VersionControllerTest.java
+@@ -0,0 +1,22 @@
++package br.com.rastreio.adapter.web;
++
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.setup.MockMvcBuilders;
++
++/** Teste rápido, sem subir o contexto do Spring. */
++class VersionControllerTest {
++
++    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new VersionController()).build();
++
++    @Test
++    void shouldReturnVersionAsJson() throws Exception {
++        mockMvc.perform(get("/version"))
++                .andExpect(status().isOk())
++                .andExpect(content().json("{\"version\": \"0.0.1\"}"));
++    }
++}

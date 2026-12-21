@@ -52,6 +52,15 @@ O Rastreio tem build próprio: entre em `targets/parcel-tracking` e rode `./grad
 
 O mesmo `./gradlew build` roda no GitHub Actions a cada push na `main` e a cada pull request.
 
+### Uma execução gravada, sem conta
+
+Em [`examples/trials/get-version`](examples/trials/get-version) está uma tentativa real: o Builder criou um endpoint `GET /version` no Rastreio. O registro traz a conversa inteira do agente, os passos, os tokens, o custo e o diff, sem dados de quem rodou. Este comando repete a tentativa sem chamar a IA: a cópia do alvo, o diff e os caminhos protegidos rodam de verdade, e só o agente é a gravação.
+
+```bash
+java -jar build/libs/fabrica-agentica.jar try --replay examples/trials/get-version \
+  --protected config/protected-paths/parcel-tracking.txt
+```
+
 ### Uma tentativa com o agente
 
 `fabrica try` copia o alvo, pede uma tarefa ao Builder uma vez e mostra o que mudou e quanto custou. Ainda sem spec aprovada, Verificador ou correção: serve para ver as peças funcionando. O agente é o Claude Code ([ADR 8](docs/adr/0008-ia-pelo-claude-code.md)), na versão fixada em `application.yml`.
@@ -70,7 +79,7 @@ java -jar build/libs/fabrica-agentica.jar try --revision r1-start --directory ta
   --task 'Crie um endpoint GET /version que responde 200 com o JSON {"version": "0.0.1"}. Inclua um teste que confira a resposta.'
 ```
 
-A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, tokens, custo e diff), em `~/.fabrica/trials`.
+A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens, custo, diff e a conversa do agente), em `~/.fabrica/trials`. Com `--export <pasta>`, uma cópia do registro sem dados pessoais é gravada para publicar.
 
 ## Documentação
 

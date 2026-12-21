@@ -8,23 +8,61 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 /**
- * Uma pasta por tentativa, com {@code trial.json} (o que foi pedido, o que o agente respondeu e quanto
- * custou) e {@code diff.patch} (o que mudou). Arquivos simples, para ler sem a Fábrica.
+ * Uma pasta por tentativa: {@code trial.json} (o pedido, a resposta, os passos e o custo),
+ * {@code diff.patch} (o que mudou) e {@code transcript.jsonl} (a conversa inteira do agente).
+ * Arquivos simples, para ler sem a Fábrica.
  */
 public final class FileTrialArchive implements TrialArchive {
 
+    static final String SUMMARY = "trial.json";
+    static final String PATCH = "diff.patch";
+    static final String TRANSCRIPT = "transcript.jsonl";
+
+    /** Onde a pasta de trabalho aparece no registro publicado. */
+    static final String PUBLIC_WORKSPACE = "/workspace";
+
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+    private static final JsonMapper LINES = JsonMapper.builder().build();
+
+    /** Campos que identificam a máquina, a conta ou a sessão. Saem de qualquer lugar do registro publicado. */
+    private static final Set<String> PRIVATE_FIELDS = Set.of("session_id", "uuid", "credential_expires_at",
+            "memory_paths", "scratchpad_path", "messaging_socket_path", "original_cwd", "apiKeySource", "written_at",
+            "plugins", "skills", "agents", "slash_commands", "terminal_slash_commands", "signature", "parent_tool_use_id",
+            "rate_limit_info", "modelUsage", "model_usage_since_last_result", "startup_timing");
+
+    /** Do início da sessão, só estes campos ficam: o resto é configuração interna do programa e da conta. */
+    private static final List<String> PUBLIC_INIT = List.of("type", "subtype", "cwd", "model", "tools",
+            "mcp_servers", "permissionMode", "claude_code_version");
+
+    /** Na conversa publicada, só estes eventos ficam. */
+    private static final Set<String> PUBLIC_EVENTS = Set.of("system", "assistant", "user", "result");
 
     private final Path root;
+    private final String home;
+    private final String user;
 
     public FileTrialArchive(Path root) {
+        this(root, System.getProperty("user.home", ""), System.getProperty("user.name", ""));
+    }
+
+    /** Com a pasta pessoal e o usuário explícitos, para testar a limpeza. */
+    FileTrialArchive(Path root, String home, String user) {
         this.root = root.toAbsolutePath().normalize();
+        this.home = home;
+        this.user = user;
     }
 
     @Override
@@ -32,11 +70,105 @@ public final class FileTrialArchive implements TrialArchive {
         Path folder = root.resolve(trial.id().toString());
         try {
             Files.createDirectories(folder);
-            Files.writeString(folder.resolve("diff.patch"), trial.diff().patch());
-            Files.writeString(folder.resolve("trial.json"), JSON.writeValueAsString(summary(trial)));
+            Files.writeString(folder.resolve(PATCH), trial.diff().patch());
+            Files.write(folder.resolve(TRANSCRIPT), trial.result().transcript());
+            Files.writeString(folder.resolve(SUMMARY), JSON.writeValueAsString(summary(trial)));
             return folder;
         } catch (IOException e) {
             throw new UncheckedIOException("Não foi possível guardar a tentativa", e);
+        }
+    }
+
+    /**
+     * Copia um registro para publicar, sem dados da máquina nem da conta: caminhos pessoais, ids de
+     * sessão, plugins e limites de uso saem. Se ainda sobrar algo pessoal, nada é escrito.
+     *
+     * @return a pasta criada
+     */
+    public Path export(Path trial, Path destination) {
+        try {
+            JsonNode summary = JSON.readTree(Files.readString(trial.resolve(SUMMARY)));
+            String workspace = summary.path("workspace").asString("");
+            var cleaner = new Cleaner(workspace);
+
+            ObjectNode cleanSummary = (ObjectNode) cleaner.clean(summary);
+            cleanSummary.put("workspace", PUBLIC_WORKSPACE);
+            ((ObjectNode) cleanSummary.path("agent")).remove("environment");
+            List<String> cleanTranscript = new ArrayList<>();
+            Path transcript = trial.resolve(TRANSCRIPT);
+            if (Files.exists(transcript)) {
+                for (String line : Files.readAllLines(transcript)) {
+                    JsonNode event = LINES.readTree(line);
+                    String type = event.path("type").asString("");
+                    boolean init = type.equals("system") && event.path("subtype").asString("").equals("init");
+                    if (init) {
+                        ObjectNode kept = LINES.createObjectNode();
+                        PUBLIC_INIT.stream().filter(event::has).forEach(field -> kept.set(field, event.get(field)));
+                        cleanTranscript.add(LINES.writeValueAsString(cleaner.clean(kept)));
+                    } else if (PUBLIC_EVENTS.contains(type) && !type.equals("system")) {
+                        cleanTranscript.add(LINES.writeValueAsString(cleaner.clean(event)));
+                    }
+                }
+            }
+            String cleanPatch = cleaner.text(Files.readString(trial.resolve(PATCH)));
+
+            String summaryText = JSON.writeValueAsString(cleanSummary);
+            String transcriptText = String.join("\n", cleanTranscript);
+            requireNothingPersonal(summaryText + "\n" + transcriptText + "\n" + cleanPatch);
+
+            Files.createDirectories(destination);
+            Files.writeString(destination.resolve(SUMMARY), summaryText);
+            Files.writeString(destination.resolve(PATCH), cleanPatch);
+            Files.write(destination.resolve(TRANSCRIPT), cleanTranscript);
+            return destination;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Não foi possível exportar a tentativa", e);
+        }
+    }
+
+    /** A última barreira: se a limpeza deixar passar a pasta pessoal ou o usuário, nada é escrito. */
+    private void requireNothingPersonal(String text) {
+        for (String personal : List.of(home, user)) {
+            if (personal.length() >= 3 && text.contains(personal)) {
+                throw new IllegalStateException("O registro ainda tem um dado pessoal (" + personal
+                        + "); confira e limpe à mão antes de publicar");
+            }
+        }
+    }
+
+    /** Troca a pasta de trabalho e a pasta pessoal por nomes neutros e tira os campos privados. */
+    private final class Cleaner {
+
+        private final String workspace;
+
+        Cleaner(String workspace) {
+            this.workspace = workspace;
+        }
+
+        JsonNode clean(JsonNode node) {
+            if (node.isObject()) {
+                ObjectNode copy = LINES.createObjectNode();
+                for (var entry : node.properties()) {
+                    if (!PRIVATE_FIELDS.contains(entry.getKey())) {
+                        copy.set(entry.getKey(), clean(entry.getValue()));
+                    }
+                }
+                return copy;
+            }
+            if (node.isArray()) {
+                ArrayNode copy = LINES.createArrayNode();
+                node.forEach(item -> copy.add(clean(item)));
+                return copy;
+            }
+            if (node.isString()) {
+                return StringNode.valueOf(text(node.asString()));
+            }
+            return node;
+        }
+
+        String text(String text) {
+            String clean = workspace.isEmpty() ? text : text.replace(workspace, PUBLIC_WORKSPACE);
+            return home.length() >= 3 ? clean.replace(home, "~") : clean;
         }
     }
 
@@ -62,11 +194,12 @@ public final class FileTrialArchive implements TrialArchive {
         agent.put("turns", result.turns());
         agent.put("environment", result.environment());
         agent.put("failure", result.failure());
+        agent.put("steps", result.steps());
         agent.put("finalText", result.finalText());
         agent.put("usage", usage);
 
         Map<String, Object> diff = new LinkedHashMap<>();
-        diff.put("hash", trial.diff().hash().toString());
+        diff.put("hash", trial.diff().hash().hex());
         diff.put("changedFiles", trial.diff().changedFiles().stream().map(WorkspacePath::value).toList());
         diff.put("protectedTouched", trial.protectedTouched().stream().map(WorkspacePath::value).toList());
 
