@@ -25,6 +25,7 @@ jetcheck = { module = "org.jetbrains:jetCheck", version.ref = "jetcheck" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 flyway-core = { module = "org.flywaydb:flyway-core" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

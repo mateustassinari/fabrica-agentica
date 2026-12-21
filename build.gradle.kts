@@ -33,6 +33,8 @@ dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.spring.jdbc)
     implementation(libs.flyway.core)
+    // Leitura da saída em JSON do Claude Code (ADR 8). Já vinha com o Flyway; declarado por ser usado direto.
+    implementation(libs.jackson.databind)
     // Anotações de nulidade (@Nullable) usadas pelo NullAway.
     implementation(libs.jspecify)
 
