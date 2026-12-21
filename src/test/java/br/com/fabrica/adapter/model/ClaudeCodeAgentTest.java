@@ -67,6 +67,16 @@ class ClaudeCodeAgentTest {
         assertThat(Files.readString(bin.resolve("cwd")).strip()).isEqualTo(workspace.toRealPath().toString());
     }
 
+    /** Os passos saem das chamadas de ferramenta, com o caminho relativo à pasta; a conversa fica inteira. */
+    @Test
+    void stepsAndTheWholeConversationAreKept() {
+        Result result = run("success", agent(null));
+
+        assertThat(result.steps()).containsExactly("Read hello.txt");
+        assertThat(result.transcript()).hasSize(6);
+        assertThat(result.transcript().getFirst()).contains("\"subtype\": \"init\"");
+    }
+
     @Test
     void agentRunsIsolatedFromPersonalSettingsAndWithoutInternetTools() throws IOException {
         run("success", agent(null));

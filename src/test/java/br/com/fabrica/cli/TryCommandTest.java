@@ -2,6 +2,7 @@ package br.com.fabrica.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fabrica.adapter.archive.FileTrialArchive;
 import br.com.fabrica.application.TryTask;
 import br.com.fabrica.domain.Role;
 import br.com.fabrica.fake.FakeAgent;
@@ -48,6 +49,32 @@ class TryCommandTest {
     }
 
     @Test
+    void replayNeedsNoRevisionNorTaskAndShowsTheRecordedSteps() throws IOException {
+        Path recording = Files.createDirectories(temp.resolve("gravacao"));
+        Files.writeString(recording.resolve("trial.json"), """
+                {"source": {"repository": ".", "revision": "r1-start", "directory": ""}, "task": "Crie GET /version",
+                 "agent": {"outcome": "COMPLETED", "finalText": "feito", "model": "claude-sonnet-5-5",
+                           "version": "2.1.354", "turns": 7, "steps": ["Read AGENTS.md", "Write src/V.java"],
+                           "usage": {"inputTokens": 10, "outputTokens": 20, "costUsd": 0.06}}}
+                """);
+        Files.writeString(recording.resolve("diff.patch"), """
+                diff --git a/src/V.java b/src/V.java
+                new file mode 100644
+                --- /dev/null
+                +++ b/src/V.java
+                @@ -0,0 +1 @@
+                +class V {}
+                """);
+        var output = new StringWriter();
+
+        int exit = cli(new FakeAgent(), output).execute("--replay", recording.toString());
+
+        assertThat(exit).isZero();
+        assertThat(output.toString()).contains("Repetição sem IA", "Read AGENTS.md", "Write src/V.java",
+                "Tarefa: Crie GET /version", "src/V.java", "US$ 0.0600");
+    }
+
+    @Test
     void revisionAndTaskAreRequired() {
         var cli = cli(new FakeAgent(), new StringWriter()).setErr(new PrintWriter(new StringWriter()));
 
@@ -59,6 +86,7 @@ class TryCommandTest {
         var repo = new FakeRepo(temp).revision(".", "r1-start", Map.of("AGENTS.md", "regras", "src/App.java", "class App {}"));
         var tryTask = new TryTask(repo, agent, trial -> temp.resolve("registro"), Clock.systemUTC());
         var beans = new StaticListableBeanFactory(Map.of("tryTask", tryTask));
-        return new CommandLine(new TryCommand(beans.getBeanProvider(TryTask.class))).setOut(new PrintWriter(output));
+        return new CommandLine(new TryCommand(beans.getBeanProvider(TryTask.class),
+                beans.getBeanProvider(FileTrialArchive.class))).setOut(new PrintWriter(output));
     }
 }

@@ -43,7 +43,7 @@ class FileTrialArchiveTest {
         assertThat(json.path("agent").path("outcome").asString()).isEqualTo("COMPLETED");
         assertThat(json.path("agent").path("usage").path("totalTokens").asLong()).isEqualTo(4 + 4070 + 7082 + 368);
         assertThat(json.path("agent").path("usage").path("costUsd").decimalValue()).isEqualByComparingTo("0.00106922");
-        assertThat(json.path("diff").path("hash").asString()).isEqualTo(diff.hash().toString());
+        assertThat(json.path("diff").path("hash").asString()).isEqualTo(diff.hash().hex());
         assertThat(json.path("diff").path("protectedTouched").get(0).asString()).isEqualTo("AGENTS.md");
         assertThat(json.path("source").path("directory").asString()).isEqualTo("targets/parcel-tracking");
         assertThat(json.path("tookSeconds").asLong()).isEqualTo(42);

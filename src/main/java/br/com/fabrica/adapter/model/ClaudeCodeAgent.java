@@ -74,7 +74,8 @@ public final class ClaudeCodeAgent implements AgentPort {
         try {
             process.getOutputStream().close();
             CompletableFuture<String> stderr = CompletableFuture.supplyAsync(() -> tail(process.getErrorStream()));
-            CompletableFuture<Stream> stdout = CompletableFuture.supplyAsync(() -> Stream.read(process.getInputStream()));
+            CompletableFuture<Stream> stdout = CompletableFuture.supplyAsync(
+                    () -> Stream.read(process.getInputStream(), request.workspace()));
             if (!process.waitFor(request.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
                 kill(process);
                 return failed(request, installed, "O agente passou do tempo máximo de " + request.timeout());
@@ -190,12 +191,15 @@ public final class ClaudeCodeAgent implements AgentPort {
     }
 
     /** O que interessa da saída em linhas JSON: o início da sessão, o limite de uso e o resultado. */
-    private record Stream(@Nullable JsonNode init, @Nullable JsonNode result, boolean limitRejected) {
+    private record Stream(@Nullable JsonNode init, @Nullable JsonNode result, boolean limitRejected,
+            List<String> steps, List<String> transcript) {
 
-        static Stream read(InputStream input) {
+        static Stream read(InputStream input, Path workspace) {
             JsonNode init = null;
             JsonNode result = null;
             boolean limitRejected = false;
+            List<String> steps = new ArrayList<>();
+            List<String> transcript = new ArrayList<>();
             try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -203,6 +207,7 @@ public final class ClaudeCodeAgent implements AgentPort {
                     if (event == null) {
                         continue;
                     }
+                    transcript.add(line);
                     String type = event.path("type").asString("");
                     if (type.equals("system") && event.path("subtype").asString("").equals("init")) {
                         init = event;
@@ -211,12 +216,37 @@ public final class ClaudeCodeAgent implements AgentPort {
                         limitRejected = limitRejected || status.equals("rejected");
                     } else if (type.equals("result")) {
                         result = event;
+                    } else if (type.equals("assistant")) {
+                        event.path("message").path("content").forEach(block -> {
+                            if (block.path("type").asString("").equals("tool_use")) {
+                                steps.add(step(block, workspace));
+                            }
+                        });
                     }
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
-            return new Stream(init, result, limitRejected);
+            return new Stream(init, result, limitRejected, List.copyOf(steps), List.copyOf(transcript));
+        }
+
+        /** Um passo legível: a ferramenta e o alvo dela, com o caminho relativo à pasta de trabalho. */
+        private static String step(JsonNode toolUse, Path workspace) {
+            String tool = toolUse.path("name").asString("?");
+            JsonNode input = toolUse.path("input");
+            String target = "";
+            for (String field : List.of("command", "file_path", "path", "pattern")) {
+                if (input.path(field).isString()) {
+                    target = input.path(field).asString();
+                    break;
+                }
+            }
+            String prefix = workspace.toAbsolutePath().normalize() + "/";
+            if (target.startsWith(prefix)) {
+                target = target.substring(prefix.length());
+            }
+            String line = target.isEmpty() ? tool : tool + " " + target.replace('\n', ' ');
+            return line.length() <= 200 ? line : line.substring(0, 200) + "…";
         }
 
         private static @Nullable JsonNode parse(String line) {
@@ -245,7 +275,8 @@ public final class ClaudeCodeAgent implements AgentPort {
             if (result == null) {
                 Outcome outcome = limitRejected ? Outcome.USAGE_LIMIT : Outcome.FAILED;
                 return new Result(outcome, "", Usage.NONE, model, version, 0, environment,
-                        "O Claude Code terminou com " + exitCode + " sem resultado. " + stderr.strip());
+                        "O Claude Code terminou com " + exitCode + " sem resultado. " + stderr.strip(), steps,
+                        transcript);
             }
             environment.put("denied", denied(result.path("permission_denials")));
             Usage usage = usage(result);
@@ -254,14 +285,15 @@ public final class ClaudeCodeAgent implements AgentPort {
             boolean error = result.path("is_error").asBoolean(false) || exitCode != 0;
             if (limitRejected || result.path("api_error_status").asInt(0) == 429) {
                 return new Result(Outcome.USAGE_LIMIT, text, usage, model, version, turns, environment,
-                        "Limite de uso da conta atingido");
+                        "Limite de uso da conta atingido", steps, transcript);
             }
             if (error) {
                 return new Result(Outcome.FAILED, text, usage, model, version, turns, environment,
                         "O Claude Code terminou com erro (" + result.path("subtype").asString("?") + ", saída "
-                                + exitCode + ")");
+                                + exitCode + ")", steps, transcript);
             }
-            return new Result(Outcome.COMPLETED, text, usage, model, version, turns, environment, "");
+            return new Result(Outcome.COMPLETED, text, usage, model, version, turns, environment, "", steps,
+                    transcript);
         }
 
         private static Usage usage(JsonNode result) {

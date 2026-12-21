@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
  * Roda o {@code git} sem a configuração da máquina nem do sistema. Assim, nenhum atalho, hook global,
  * assinatura ou troca de endereço da pessoa muda o resultado, e a cópia sai igual em qualquer máquina.
  */
-final class GitCommand {
+public final class GitCommand {
 
     private static final Duration TIMEOUT = Duration.ofMinutes(2);
 
@@ -28,12 +28,12 @@ final class GitCommand {
     private GitCommand() {
     }
 
-    static String run(Path directory, List<String> arguments) {
+    public static String run(Path directory, List<String> arguments) {
         return run(directory, arguments, Map.of());
     }
 
     /** Roda o comando e devolve a saída. Erro do git vira {@link GitException}, com a mensagem dele. */
-    static String run(Path directory, List<String> arguments, Map<String, String> extraEnvironment) {
+    public static String run(Path directory, List<String> arguments, Map<String, String> extraEnvironment) {
         List<String> command = new ArrayList<>();
         command.add("git");
         command.addAll(arguments);
@@ -84,7 +84,7 @@ final class GitCommand {
     }
 
     /** O git terminou com erro. A mensagem dele vem junto, para quem rodou o comando entender o porquê. */
-    static final class GitException extends RuntimeException {
+    public static final class GitException extends RuntimeException {
 
         GitException(List<String> arguments, int exitCode, String error) {
             super("git " + String.join(" ", arguments) + " terminou com " + exitCode + ": " + error);

@@ -52,12 +52,22 @@ public interface AgentPort {
      * @param agentVersion versão do programa que fez o trabalho, registrada em cada execução
      * @param environment o que estava ligado na sessão (plugins e ferramentas), para conferir depois
      * @param failure por que falhou, quando falhou
+     * @param steps o que o agente fez, um passo por linha ({@code Read src/App.java}, {@code Bash ./gradlew test})
+     * @param transcript a conversa inteira, como o programa do agente a entregou, para guardar e auditar
      */
     record Result(Outcome outcome, String finalText, Usage usage, String model, String agentVersion, int turns,
-            Map<String, List<String>> environment, String failure) {
+            Map<String, List<String>> environment, String failure, List<String> steps, List<String> transcript) {
 
         public Result {
             environment = Map.copyOf(environment);
+            steps = List.copyOf(steps);
+            transcript = List.copyOf(transcript);
+        }
+
+        /** Resultado sem passos nem conversa, como o de um agente falso. */
+        public Result(Outcome outcome, String finalText, Usage usage, String model, String agentVersion, int turns,
+                Map<String, List<String>> environment, String failure) {
+            this(outcome, finalText, usage, model, agentVersion, turns, environment, failure, List.of(), List.of());
         }
     }
 
