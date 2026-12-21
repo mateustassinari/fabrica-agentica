@@ -93,7 +93,7 @@ class ClaudeCodeAgentTest {
                 .noneMatch(line -> line.startsWith("GITHUB_TOKEN=") || line.startsWith("GH_TOKEN="))
                 .allMatch(line -> List.of("PATH", "HOME", "LANG", "LC_ALL", "USER", "TMPDIR", "SHELL", "PWD", "SHLVL",
                         "_", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
-                        "DISABLE_AUTOUPDATER", "OLDPWD").contains(line.substring(0, line.indexOf('='))));
+                        "DISABLE_AUTOUPDATER", "OLDPWD", "JAVA_HOME", "GRADLE_OPTS").contains(line.substring(0, line.indexOf('='))));
 
         run("success", agent("chave-de-teste"));
         assertThat(environment()).contains("ANTHROPIC_API_KEY=chave-de-teste");
@@ -104,6 +104,17 @@ class ClaudeCodeAgentTest {
         run("success", agent(null), List.of("Read", "WebFetch", "Bash", "WebSearch"));
 
         assertThat(Files.readAllLines(bin.resolve("args"))).containsSequence("--tools", "Read,Bash");
+    }
+
+    /** A regra libera o uso sem perguntar; a ferramenta vai pelo nome. Comando fora da regra é recusado. */
+    @Test
+    void permissionRulesAllowOnlyTheGivenCommands() throws IOException {
+        run("success", agent(null), List.of("Read", "Edit", "Bash(./gradlew test:*)", "Bash(git status)"));
+
+        List<String> args = Files.readAllLines(bin.resolve("args"));
+        assertThat(args).containsSequence("--tools", "Read,Edit,Bash")
+                .containsSequence("--allowedTools", "Read,Edit,Bash(./gradlew test:*),Bash(git status)");
+        assertThat(environment()).contains("GRADLE_OPTS=-Dorg.gradle.daemon=false");
     }
 
     /** O texto da tarefa vai como argumento, sem shell: aspas e ponto e vírgula não viram comando. */
@@ -139,6 +150,15 @@ class ClaudeCodeAgentTest {
         assertThat(result.failure()).contains("error_max_turns");
         assertThat(result.usage().costUsd()).isEqualByComparingTo("0.0123");
         assertThat(result.turns()).isEqualTo(30);
+    }
+
+    /** O que as regras recusaram fica registrado, sem o conteúdo que o agente tentou gravar. */
+    @Test
+    void refusedToolCallsAreRecorded() {
+        Result result = run("error", agent(null));
+
+        assertThat(result.environment().get("denied")).containsExactly("Bash: curl https://example.com", "Write");
+        assertThat(run("success", agent(null)).environment().get("denied")).isEmpty();
     }
 
     @Test
