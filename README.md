@@ -52,6 +52,26 @@ O Rastreio tem build próprio: entre em `targets/parcel-tracking` e rode `./grad
 
 O mesmo `./gradlew build` roda no GitHub Actions a cada push na `main` e a cada pull request.
 
+### Uma tentativa com o agente
+
+`fabrica try` copia o alvo, pede uma tarefa ao Builder uma vez e mostra o que mudou e quanto custou. Ainda sem spec aprovada, Verificador ou correção: serve para ver as peças funcionando. O agente é o Claude Code ([ADR 8](docs/adr/0008-ia-pelo-claude-code.md)), na versão fixada em `application.yml`.
+
+Antes da primeira vez, faça login com uma pasta de configuração só da Fábrica, para o agente não ler a sua configuração nem a sua memória:
+
+```bash
+CLAUDE_CONFIG_DIR=~/.fabrica/claude claude
+```
+
+Com uma chave da API em `ANTHROPIC_API_KEY`, o login não é necessário, e o uso é cobrado por token.
+
+```bash
+java -jar build/libs/fabrica-agentica.jar try --revision r1-start --directory targets/parcel-tracking \
+  --protected config/protected-paths/parcel-tracking.txt \
+  --task 'Crie um endpoint GET /version que responde 200 com o JSON {"version": "0.0.1"}. Inclua um teste que confira a resposta.'
+```
+
+A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, tokens, custo e diff), em `~/.fabrica/trials`.
+
 ## Documentação
 
 - [`docs/adr/`](docs/adr/): decisões de arquitetura.

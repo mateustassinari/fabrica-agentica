@@ -12,6 +12,9 @@ fabrica:
   workspaces:
     # Cópias isoladas dos alvos, uma por execução (ADR 4), fora de qualquer repositório.
     dir: ${FABRICA_WORKSPACES_DIR:${user.home}/.fabrica/workspaces}
+  trials:
+    # Registro de cada tentativa (fabrica try): o que foi pedido, a resposta, o custo e o diff.
+    dir: ${FABRICA_TRIALS_DIR:${user.home}/.fabrica/trials}
   agent:
     # Claude Code em modo de linha de comando (ADR 8).
     executable: ${FABRICA_CLAUDE:claude}

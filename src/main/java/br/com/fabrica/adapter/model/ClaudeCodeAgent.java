@@ -31,7 +31,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class ClaudeCodeAgent implements AgentPort {
 
     /** Variáveis da máquina que passam para o agente. Nenhuma tem segredo. */
-    private static final List<String> INHERITED = List.of("PATH", "HOME", "LANG", "LC_ALL", "USER", "TMPDIR", "SHELL");
+    private static final List<String> INHERITED =
+            List.of("PATH", "HOME", "LANG", "LC_ALL", "USER", "TMPDIR", "SHELL", "JAVA_HOME");
 
     /** Ferramentas que o agente nunca recebe, mesmo se pedidas. */
     private static final List<String> NEVER = List.of("WebFetch", "WebSearch");
@@ -92,21 +93,34 @@ public final class ClaudeCodeAgent implements AgentPort {
         }
     }
 
-    /** O comando inteiro como lista: nada passa por um shell, então nenhum texto da tarefa vira comando. */
+    /**
+     * O comando inteiro como lista: nada passa por um shell, então nenhum texto da tarefa vira comando.
+     *
+     * <p>Cada item de {@code tools} é uma regra de permissão do Claude Code, como {@code Edit} ou
+     * {@code Bash(./gradlew test:*)}. O nome antes do parêntese libera a ferramenta, e a regra inteira
+     * libera o uso sem perguntar. O que não estiver nas regras é recusado.
+     */
     List<String> command(Request request) {
-        List<String> tools = request.tools().stream().filter(tool -> !NEVER.contains(tool)).toList();
+        List<String> rules = request.tools().stream().filter(rule -> !NEVER.contains(toolName(rule))).toList();
+        List<String> tools = rules.stream().map(ClaudeCodeAgent::toolName).distinct().toList();
         List<String> command = new ArrayList<>(List.of(settings.executable(),
                 "--print", request.task(),
                 "--output-format", "stream-json", "--verbose",
                 "--model", request.model(),
                 "--append-system-prompt", request.instructions(),
                 "--tools", String.join(",", tools),
+                "--allowedTools", String.join(",", rules),
                 "--disallowedTools", String.join(",", NEVER),
                 "--permission-mode", "dontAsk",
                 "--no-session-persistence",
                 "--strict-mcp-config",
                 "--disable-slash-commands"));
         return command;
+    }
+
+    private static String toolName(String rule) {
+        int parenthesis = rule.indexOf('(');
+        return (parenthesis < 0 ? rule : rule.substring(0, parenthesis)).strip();
     }
 
     Map<String, String> environment() {
@@ -121,6 +135,8 @@ public final class ClaudeCodeAgent implements AgentPort {
         environment.put("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
         environment.put("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
         environment.put("DISABLE_AUTOUPDATER", "1");
+        // Sem daemon do Gradle: um build do agente não deixa um processo pesado vivo depois do trabalho.
+        environment.put("GRADLE_OPTS", "-Dorg.gradle.daemon=false");
         if (settings.apiKey() != null && !settings.apiKey().isBlank()) {
             environment.put("ANTHROPIC_API_KEY", settings.apiKey());
         }
@@ -231,6 +247,7 @@ public final class ClaudeCodeAgent implements AgentPort {
                 return new Result(outcome, "", Usage.NONE, model, version, 0, environment,
                         "O Claude Code terminou com " + exitCode + " sem resultado. " + stderr.strip());
             }
+            environment.put("denied", denied(result.path("permission_denials")));
             Usage usage = usage(result);
             int turns = result.path("num_turns").asInt(0);
             String text = result.path("result").asString("");
@@ -255,6 +272,21 @@ public final class ClaudeCodeAgent implements AgentPort {
             return new Usage(usage.path("input_tokens").asLong(0), usage.path("cache_creation_input_tokens").asLong(0),
                     usage.path("cache_read_input_tokens").asLong(0), usage.path("output_tokens").asLong(0),
                     cost.signum() < 0 ? BigDecimal.ZERO : cost);
+        }
+
+        /**
+         * O que o agente tentou e as regras recusaram: a ferramenta e, no Bash, o comando. O resto da
+         * entrada fica de fora, porque pode ter o conteúdo inteiro de um arquivo.
+         */
+        private static List<String> denied(JsonNode denials) {
+            List<String> denied = new ArrayList<>();
+            denials.forEach(denial -> {
+                String tool = denial.path("tool_name").asString("?");
+                String command = denial.path("tool_input").path("command").asString("");
+                String line = command.isEmpty() ? tool : tool + ": " + command;
+                denied.add(line.length() <= 200 ? line : line.substring(0, 200) + "…");
+            });
+            return List.copyOf(denied);
         }
 
         private static List<String> names(JsonNode array, @Nullable String field) {
