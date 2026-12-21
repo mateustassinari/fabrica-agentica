@@ -6,6 +6,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fabrica.application.port.AgentPort;
 import br.com.fabrica.application.port.ModelPort;
 import br.com.fabrica.domain.Approval;
 import br.com.fabrica.domain.ContentHash;
@@ -92,6 +93,14 @@ class ConstitutionTest {
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.anthropic..", "org.springframework.ai..", "dev.langchain4j..", "com.openai..")
             .as("F2: SDK de modelo só no adaptador do ModelPort")
+            .allowEmptyShould(true);
+
+    /** O programa que faz o trabalho do agente (hoje, o Claude Code) só é conhecido pelo adaptador (ADR 8). */
+    @ArchTest
+    static final ArchRule F2_onlyModelAdaptersImplementTheModelPorts = classes()
+            .that().implement(AgentPort.class).or().implement(ModelPort.class)
+            .should().resideInAPackage("br.com.fabrica.adapter.model..")
+            .as("F2: só os adaptadores de modelo implementam as portas do agente e do modelo")
             .allowEmptyShould(true);
 
     // F3: nenhuma chamada a modelo dentro de transação de banco

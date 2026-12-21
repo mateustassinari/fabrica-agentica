@@ -12,6 +12,16 @@ fabrica:
   workspaces:
     # Cópias isoladas dos alvos, uma por execução (ADR 4), fora de qualquer repositório.
     dir: ${FABRICA_WORKSPACES_DIR:${user.home}/.fabrica/workspaces}
+  agent:
+    # Claude Code em modo de linha de comando (ADR 8).
+    executable: ${FABRICA_CLAUDE:claude}
+    # Configuração só da Fábrica: o agente não lê a configuração, a memória nem as regras pessoais.
+    # O login é feito uma vez: CLAUDE_CONFIG_DIR=~/.fabrica/claude claude
+    config-dir: ${FABRICA_CLAUDE_CONFIG_DIR:${user.home}/.fabrica/claude}
+    # Versão exigida. Com outra versão instalada, a execução não começa: o comportamento pode mudar.
+    version: ${FABRICA_CLAUDE_VERSION:2.1.354}
+    # Sem chave, vale o login da pasta acima. Com chave, o uso é cobrado por token na API.
+    api-key: ${ANTHROPIC_API_KEY:}
 logging:
   level:
     # A saída do terminal é do comando; logs do Spring só em caso de problema.

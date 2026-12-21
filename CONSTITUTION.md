@@ -7,10 +7,10 @@ Os testes ficam em [`ConstitutionTest`](src/test/java/br/com/fabrica/constitutio
 | Art. | Regra | Como é verificado | Status |
 | --- | --- | --- | --- |
 | F1 | Domínio não depende de adaptadores nem SDKs | `F1_domainIsPlainJava` (ArchUnit) | Verificado |
-| F2 | Nenhum SDK de modelo fora do `ModelPort` | `F2_noModelSdkOutsideModelPort` (ArchUnit) | Verificado |
+| F2 | Nenhum SDK de modelo nem programa de agente fora dos adaptadores de modelo (`ModelPort` e `AgentPort`, [ADR 8](docs/adr/0008-ia-pelo-claude-code.md)) | `F2_noModelSdkOutsideModelPort` e `F2_onlyModelAdaptersImplementTheModelPorts` (ArchUnit) | Verificado |
 | F3 | Nenhuma chamada a modelo dentro de transação de banco | `F3_noModelCallInsideTransactionalMethod` e `F3_noModelCallInsideTransactionalClass` (ArchUnit) | Parcial: a regra pega só chamada direta; o teste em execução entra com o adaptador de estado |
 | F4 | Tempo vem de um `Clock` injetado | `F4_timeComesFromInjectedClock` (ArchUnit) | Verificado |
-| F5 | Toda ação do agente passa pelo `SandboxPort` | `F5_onlyAdaptersRunProcessesOrWriteFiles` (ArchUnit): fora dos adaptadores, ninguém executa processo nem altera arquivo | Verificado |
+| F5 | Toda ação do agente passa pelo `SandboxPort` | `F5_onlyAdaptersRunProcessesOrWriteFiles` (ArchUnit): fora dos adaptadores, ninguém executa processo nem altera arquivo | Parcial: o Claude Code ([ADR 8](docs/adr/0008-ia-pelo-claude-code.md)) edita arquivos e roda comandos direto na pasta de trabalho; passar essas ações pelo sandbox entra com o adaptador do sandbox em container |
 | F6 | Sandbox sem rede e sem credenciais; build offline com cache só leitura | Teste de integração com o container real | Pendente: entra com o adaptador do sandbox em container |
 | F7 | Caminhos protegidos não são editáveis pelo agente | Lista por alvo em [`config/protected-paths/`](config/protected-paths/); `F7_diffTouchingProtectedPathIsDetected`, `F7_ingressosListProtectsRulesAndEverythingOutsideTheTask`, `F7_parcelTrackingListProtectsRulesAndLeavesTheTaskOpen` e `F7_parcelTrackingAgentsFileShowsTheProtectedPaths` | Parcial: a regra está pronta; falta o Verificador recusar o diff, proteger os testes que já existem no alvo e o hook |
 | F8 | Aprovação humana vale só para o hash aprovado | `F8_approvalStopsCoveringWhenAnyCharacterChanges`: troca, apaga e insere em cada posição do texto | Verificado |
