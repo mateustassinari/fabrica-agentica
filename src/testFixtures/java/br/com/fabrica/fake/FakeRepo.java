@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Repositório sem Git: cada revisão é um mapa de arquivos, copiado para uma pasta temporária do teste.
@@ -37,11 +38,12 @@ public final class FakeRepo implements RepoPort {
     }
 
     @Override
-    public Path checkout(String repository, String revision) {
-        var files = revisions.get(repository + "@" + revision);
-        if (files == null) {
-            throw new IllegalArgumentException("Revisão não existe: " + repository + "@" + revision);
+    public Path checkout(Source source) {
+        var all = revisions.get(source.repository() + "@" + source.revision());
+        if (all == null) {
+            throw new IllegalArgumentException("Revisão não existe: " + source.repository() + "@" + source.revision());
         }
+        var files = only(all, source.directory());
         try {
             Path workspace = Files.createTempDirectory(root, "workspace");
             for (var file : files.entrySet()) {
@@ -78,6 +80,25 @@ public final class FakeRepo implements RepoPort {
             }
         }
         return new Diff(changed, patch.toString());
+    }
+
+    /** Os arquivos da pasta pedida, com o caminho relativo a ela, como na cópia real. */
+    private static SortedMap<WorkspacePath, String> only(
+            SortedMap<WorkspacePath, String> files, @Nullable WorkspacePath directory) {
+        if (directory == null) {
+            return files;
+        }
+        String prefix = directory.value() + "/";
+        var inside = new TreeMap<WorkspacePath, String>();
+        files.forEach((path, text) -> {
+            if (path.value().startsWith(prefix)) {
+                inside.put(new WorkspacePath(path.value().substring(prefix.length())), text);
+            }
+        });
+        if (inside.isEmpty()) {
+            throw new IllegalArgumentException("Pasta não existe na revisão: " + directory);
+        }
+        return inside;
     }
 
     private static SortedMap<WorkspacePath, String> read(Path workspace) {
