@@ -172,6 +172,14 @@ public final class FileTrialArchive implements TrialArchive {
         }
     }
 
+    private static Map<String, Object> check(AgentPort.CheckRun run) {
+        Map<String, Object> check = new LinkedHashMap<>();
+        check.put("kind", run.kind().name());
+        check.put("outcome", run.outcome().name());
+        check.put("tookMillis", run.took().toMillis());
+        return check;
+    }
+
     private static Map<String, Object> summary(Trial trial) {
         AgentPort.Result result = trial.result();
         Map<String, Object> source = new LinkedHashMap<>();
@@ -195,6 +203,8 @@ public final class FileTrialArchive implements TrialArchive {
         agent.put("environment", result.environment());
         agent.put("failure", result.failure());
         agent.put("steps", result.steps());
+        agent.put("outsideSteps", result.outsideSteps());
+        agent.put("checks", result.checks().stream().map(FileTrialArchive::check).toList());
         agent.put("finalText", result.finalText());
         agent.put("usage", usage);
 

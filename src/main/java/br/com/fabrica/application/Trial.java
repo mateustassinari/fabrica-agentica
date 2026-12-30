@@ -10,8 +10,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Uma tentativa: o Builder trabalha uma vez em uma cópia isolada do alvo, sem spec aprovada, sem
- * Verificador e sem correção. Serve para ver as peças conversando antes do fluxo completo.
+ * O registro de um trabalho do agente em uma cópia isolada do alvo: o pedido, a resposta, o que custou e
+ * o que mudou.
  *
  * @param protectedTouched caminhos protegidos que o diff alterou (constituição, F7)
  */

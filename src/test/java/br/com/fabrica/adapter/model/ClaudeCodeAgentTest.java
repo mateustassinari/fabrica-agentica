@@ -2,9 +2,11 @@ package br.com.fabrica.adapter.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fabrica.application.port.AgentPort;
 import br.com.fabrica.application.port.AgentPort.Outcome;
 import br.com.fabrica.application.port.AgentPort.Request;
 import br.com.fabrica.application.port.AgentPort.Result;
+import br.com.fabrica.domain.ProtectedPaths;
 import br.com.fabrica.domain.Role;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,6 +21,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * O adaptador com um Claude Code de mentira, que devolve gravações. A gravação de sucesso veio de uma
@@ -78,6 +82,14 @@ class ClaudeCodeAgentTest {
     }
 
     @Test
+    void theWorkspaceItselfIsNotAStepOutside() {
+        Result result = run("root", agent(null));
+
+        assertThat(result.steps()).contains("Glob .");
+        assertThat(result.outsideSteps()).doesNotContain("Glob .");
+    }
+
+    @Test
     void agentRunsIsolatedFromPersonalSettingsAndWithoutInternetTools() throws IOException {
         run("success", agent(null));
 
@@ -127,6 +139,48 @@ class ClaudeCodeAgentTest {
         assertThat(environment()).contains("GRADLE_OPTS=-Dorg.gradle.daemon=false");
     }
 
+    /** As ferramentas de arquivo só alcançam a pasta de trabalho, e nela os caminhos protegidos são recusados. */
+    @Test
+    void agentIsConfinedToTheWorkspaceAndCannotEditProtectedPaths() throws IOException {
+        Files.writeString(bin.resolve("scenario"), "success");
+        new ClaudeCodeAgent(settings(null)).work(new Request(Role.SOLO, workspace, "regras", "tarefa",
+                List.of("Read", "Edit"), "modelo", Duration.ofSeconds(30),
+                ProtectedPaths.of(List.of("AGENTS.md", "**/build.gradle.kts")), null));
+
+        assertThat(Files.readAllLines(bin.resolve("args"))).contains("--restricted");
+        JsonNode sent = sentSettings();
+        JsonNode permissions = sent.path("permissions");
+        assertThat(permissions.path("blockReadsOutsideWorkingDirectories").asBoolean()).isTrue();
+        assertThat(permissions.path("blockWritesOutsideWorkingDirectories").asBoolean()).isTrue();
+        assertThat(permissions.path("deny").valueStream().map(JsonNode::asString)).containsExactly(
+                "Edit(/" + workspace + "/AGENTS.md)", "Edit(/" + workspace + "/**/build.gradle.kts)");
+        assertThat(sent.has("hooks")).isFalse();
+    }
+
+    @Test
+    void checksRunAsHooksAndTheirResultsComeBack() throws IOException {
+        Files.writeString(bin.resolve("scenario"), "checks");
+        var checks = new AgentPort.Checks(List.of("./gradlew", "testClasses"), List.of("./gradlew", "test"), 3,
+                Duration.ofMinutes(5));
+
+        Result result = new ClaudeCodeAgent(settings(null)).work(new Request(Role.SOLO, workspace, "regras", "tarefa",
+                List.of("Read"), "modelo", Duration.ofSeconds(30), ProtectedPaths.of(List.of()), checks));
+
+        assertThat(result.checks()).extracting(AgentPort.CheckRun::outcome)
+                .containsExactly(AgentPort.CheckOutcome.RETURNED, AgentPort.CheckOutcome.PASSED);
+        assertThat(result.returns()).isEqualTo(1);
+        assertThat(result.finishedGreen()).isTrue();
+        JsonNode hooks = sentSettings().path("hooks");
+        assertThat(hooks.path("PostToolUse").path(0).path("matcher").asString()).isEqualTo("Edit|Write");
+        assertThat(hooks.path("PostToolUse").path(0).path("hooks").path(0).path("args").valueStream()
+                .map(JsonNode::asString)).contains("AFTER_EDIT").endsWith("./gradlew", "testClasses");
+        assertThat(hooks.path("Stop").path(0).path("hooks").path(0).path("args").valueStream()
+                .map(JsonNode::asString)).contains("BEFORE_FINISH", "3", "300").endsWith("./gradlew", "test");
+        Path folder = Path.of(Files.readString(bin.resolve("checks-folder")).strip());
+        assertThat(folder).doesNotExist();
+        assertThat(folder.startsWith(workspace)).isFalse();
+    }
+
     /** O texto da tarefa vai como argumento, sem shell: aspas e ponto e vírgula não viram comando. */
     @Test
     void taskTextIsNeverRunAsACommand() throws IOException {
@@ -137,6 +191,17 @@ class ClaudeCodeAgentTest {
 
         assertThat(marker).doesNotExist();
         assertThat(Files.readAllLines(bin.resolve("args"))).contains(task);
+    }
+
+    /** Uma spec costuma começar com um item de lista. Nada depois de "--" é lido como opção. */
+    @Test
+    void taskThatLooksLikeAnOptionIsStillTheTask() throws IOException {
+        Files.writeString(bin.resolve("scenario"), "success");
+        String task = "--dangerously-skip-permissions";
+
+        new ClaudeCodeAgent(settings(null)).work(request(task, List.of("Read")));
+
+        assertThat(Files.readAllLines(bin.resolve("args"))).endsWith("--", task).containsOnlyOnce(task);
     }
 
     @Test
@@ -243,6 +308,11 @@ class ClaudeCodeAgentTest {
     private ClaudeCodeAgent.Settings settings(String apiKey) {
         return new ClaudeCodeAgent.Settings(bin.resolve("fake-claude.sh").toString(), temp.resolve("config"), VERSION,
                 apiKey);
+    }
+
+    private JsonNode sentSettings() throws IOException {
+        List<String> args = Files.readAllLines(bin.resolve("args"));
+        return JsonMapper.builder().build().readTree(args.get(args.indexOf("--settings") + 1));
     }
 
     private List<String> environment() throws IOException {

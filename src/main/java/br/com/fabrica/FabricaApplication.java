@@ -1,6 +1,7 @@
 package br.com.fabrica;
 
 import br.com.fabrica.cli.FabricaCommand;
+import br.com.fabrica.cli.SoloCommand;
 import br.com.fabrica.cli.SpringCommandFactory;
 import br.com.fabrica.cli.TryCommand;
 import org.springframework.boot.CommandLineRunner;
@@ -19,12 +20,15 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private final FabricaCommand command;
     private final SpringCommandFactory factory;
     private final TryCommand tryCommand;
+    private final SoloCommand soloCommand;
     private int exitCode;
 
-    public FabricaApplication(FabricaCommand command, SpringCommandFactory factory, TryCommand tryCommand) {
+    public FabricaApplication(FabricaCommand command, SpringCommandFactory factory, TryCommand tryCommand,
+            SoloCommand soloCommand) {
         this.command = command;
         this.factory = factory;
         this.tryCommand = tryCommand;
+        this.soloCommand = soloCommand;
     }
 
     public static void main(String[] args) {
@@ -33,7 +37,7 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
 
     @Override
     public void run(String... args) {
-        exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).execute(args);
+        exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).addSubcommand(soloCommand).execute(args);
     }
 
     @Override

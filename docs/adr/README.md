@@ -13,3 +13,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 7 | [Estado atual e histórico em SQLite, gravados juntos](0007-estado-em-sqlite.md) | Aceita | 17/12/2026 |
 | 8 | [A IA trabalha pelo Claude Code, com uma porta separada para texto](0008-ia-pelo-claude-code.md) | Aceita | 21/12/2026 |
 | 9 | [Revisor de segurança obrigatório, além da análise automática](0009-revisor-de-seguranca.md) | Aceita | 21/12/2026 |
+| 10 | [O agente sozinho trabalha com verificação automática, sem papel de correção](0010-agente-sozinho.md) | Aceita | 30/12/2026 |
