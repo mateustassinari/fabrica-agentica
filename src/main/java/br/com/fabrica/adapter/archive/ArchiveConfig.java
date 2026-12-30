@@ -14,4 +14,10 @@ class ArchiveConfig {
     FileTrialArchive trialArchive(@Value("${fabrica.trials.dir}") Path root) {
         return new FileTrialArchive(root);
     }
+
+    @Bean
+    @Lazy
+    FileRoundArchive roundArchive(@Value("${fabrica.rounds.dir}") Path root) {
+        return new FileRoundArchive(root);
+    }
 }

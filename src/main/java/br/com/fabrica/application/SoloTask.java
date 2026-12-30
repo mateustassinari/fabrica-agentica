@@ -67,6 +67,11 @@ public class SoloTask {
                 throw new IllegalArgumentException("A spec está vazia");
             }
         }
+
+        /** O mesmo trabalho, a partir de outra origem. */
+        Request from(RepoPort.Source other) {
+            return new Request(other, spec, protectedPaths, commands, checks, model, timeout);
+        }
     }
 
     /** O registro do trabalho e onde ele foi guardado. */

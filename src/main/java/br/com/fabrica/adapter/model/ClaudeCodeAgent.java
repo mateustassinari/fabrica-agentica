@@ -79,6 +79,11 @@ public final class ClaudeCodeAgent implements AgentPort {
         }
     }
 
+    @Override
+    public String setup() {
+        return settings.version() + "\n" + CheckHooks.script();
+    }
+
     private Result run(Request request, String installed, List<String> command) {
         Process process;
         try {

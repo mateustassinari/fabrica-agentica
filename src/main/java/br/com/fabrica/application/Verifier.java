@@ -25,19 +25,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class Verifier {
 
-    /** O build e mais duas tentativas, quando a falha é da máquina. */
-    static final int MAX_ATTEMPTS = 3;
-
     /** Os hashes abreviados do git mudam de tamanho de uma cópia para outra, com o mesmo conteúdo. */
     private static final Pattern GIT_INDEX_LINE = Pattern.compile("(?m)^index [0-9a-f]+\\.\\.[0-9a-f]+");
 
     private final RepoPort repo;
-    private final BuildPort build;
+    private final CleanBuild cleanBuild;
     private final Clock clock;
 
     public Verifier(RepoPort repo, BuildPort build, Clock clock) {
         this.repo = repo;
-        this.build = build;
+        this.cleanBuild = new CleanBuild(repo, build);
         this.clock = clock;
     }
 
@@ -123,42 +120,19 @@ public class Verifier {
         return path.value().endsWith(".java") || path.value().endsWith(".kt");
     }
 
-    /**
-     * Roda o build até ele dar uma resposta sobre o código, ou até acabarem as tentativas. Cada tentativa
-     * parte de uma cópia nova, sem nada da anterior.
-     */
     private Conclusion build(Request request, Scope scope, List<WorkspacePath> except, List<Build> builds) {
-        List<String> problems = List.of();
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            BuildRun run = buildOnce(request, except);
-            builds.add(new Build(scope, run));
-            problems = run.problems();
-            switch (run.outcome()) {
-                case GREEN -> {
-                    return Conclusion.APPROVED;
-                }
-                case RED -> {
-                    return new Conclusion(Verdict.REJECTED, prepend(scope == Scope.DELIVERED
-                            ? "O build completo falhou"
-                            : "O build falhou com os testes antigos do jeito que eram", problems));
-                }
-                case INFRASTRUCTURE -> {
-                    // Tenta de novo.
-                }
-            }
-        }
-        return new Conclusion(Verdict.INCONCLUSIVE,
-                prepend("A máquina falhou nas " + MAX_ATTEMPTS + " tentativas de build", problems));
-    }
-
-    private BuildRun buildOnce(Request request, List<WorkspacePath> except) {
-        Path workspace = repo.checkout(request.source());
-        try {
-            repo.apply(workspace, request.patch(), except);
-            return build.run(workspace, request.command(), request.timeout());
-        } finally {
-            repo.discard(workspace);
-        }
+        List<BuildRun> runs = cleanBuild.run(request.source(),
+                workspace -> repo.apply(workspace, request.patch(), except), request.command(), request.timeout());
+        runs.forEach(run -> builds.add(new Build(scope, run)));
+        BuildRun last = runs.getLast();
+        return switch (last.outcome()) {
+            case GREEN -> Conclusion.APPROVED;
+            case RED -> new Conclusion(Verdict.REJECTED, prepend(scope == Scope.DELIVERED
+                    ? "O build completo falhou"
+                    : "O build falhou com os testes antigos do jeito que eram", last.problems()));
+            case INFRASTRUCTURE -> new Conclusion(Verdict.INCONCLUSIVE,
+                    prepend("A máquina falhou nas " + runs.size() + " tentativas de build", last.problems()));
+        };
     }
 
     private static Conclusion notReproduced(String reason) {

@@ -4,7 +4,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite, um agente sozinho que implementa uma spec com verificação automática e o Verificador. Ainda sem os papéis separados.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite, um agente sozinho que implementa uma spec com verificação automática, o Verificador e a rodada com testes escondidos. Ainda sem os papéis separados.
 
 ## A pergunta
 
@@ -102,6 +102,29 @@ Para conferir de novo um trabalho guardado, sem chamar a IA:
 java -jar build/libs/fabrica-agentica.jar verify --target config/targets/parcel-tracking.properties \
   --trial ~/.fabrica/trials/<id>
 ```
+
+### Rodadas e placar
+
+`fabrica round` repete uma tarefa, sempre do zero, e dá uma nota para cada tentativa ([ADR 12](docs/adr/0012-rodada-e-testes-escondidos.md)). Ela acerta quando o Verificador aprova e todos os testes escondidos passam. O agente não recebe esses testes. Se a rodada parar no meio, o mesmo comando continua. `fabrica score` mostra o placar de todas as rodadas.
+
+```bash
+java -jar build/libs/fabrica-agentica.jar round --target config/targets/parcel-tracking.properties \
+  --task minha-tarefa/task.properties --times 3
+```
+
+A tarefa é uma pasta com a spec, os testes escondidos e um arquivo assim:
+
+```properties
+name=T1
+revision=r1-start
+spec=spec.md
+# Pastas copiadas por cima do alvo, com os mesmos caminhos dele.
+hidden-files=holdout
+hidden-command=./gradlew integrationTest --tests *HoldoutIT --no-build-cache --no-daemon
+hidden-cases=12
+```
+
+As tarefas do experimento ficam fora deste repositório até ele terminar.
 
 ## Documentação
 

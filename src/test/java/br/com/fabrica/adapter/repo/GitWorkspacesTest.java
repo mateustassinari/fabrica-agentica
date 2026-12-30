@@ -215,6 +215,21 @@ class GitWorkspacesTest extends RepoPortContract {
         assertThat(repo.diff(workspace).isEmpty()).isTrue();
     }
 
+    /** Uma rodada parte sempre do mesmo commit, mesmo que a tag mude de lugar no meio dela. */
+    @Test
+    void commitDoesNotFollowATagThatMovedLater() throws IOException {
+        Source source = sourceWith(Map.of("App.java", "class App {}"), null);
+        git(origin, "tag", "inicio");
+        String commit = repo.commit(new Source(origin.toString(), "inicio", null));
+        write(origin, Map.of("App.java", "class App { int x; }"));
+        git(origin, "commit", "--quiet", "--all", "--message=outro");
+        git(origin, "tag", "--force", "inicio");
+
+        assertThat(repo.commit(new Source(origin.toString(), "inicio", null))).isNotEqualTo(commit);
+        assertThat(repo.checkout(new Source(source.repository(), commit, null)).resolve("App.java"))
+                .hasContent("class App {}");
+    }
+
     /** Um curinga no nome do arquivo não pode deixar outros de fora da mudança. */
     @Test
     void wildcardInAnExceptedNameMatchesOnlyThatFile() throws IOException {

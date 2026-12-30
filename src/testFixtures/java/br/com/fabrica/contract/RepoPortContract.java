@@ -179,4 +179,29 @@ public abstract class RepoPortContract {
         assertThatThrownBy(() -> repo().discard(other)).isInstanceOf(IllegalArgumentException.class);
         assertThat(other).exists();
     }
+
+    @Test
+    void addedFilesReplaceTheOnesWithTheSamePath(@TempDir Path folder) throws IOException {
+        Path workspace = repo().checkout(sourceWith(FILES, new WorkspacePath("targets/app")));
+        Files.createDirectories(folder.resolve("src/deep"));
+        Files.writeString(folder.resolve("src/App.java"), "trocado");
+        Files.writeString(folder.resolve("src/deep/New.java"), "novo");
+
+        repo().addFiles(workspace, folder);
+
+        assertThat(workspace.resolve("src/App.java")).hasContent("trocado");
+        assertThat(workspace.resolve("src/deep/New.java")).hasContent("novo");
+        assertThat(workspace.resolve("src/Old.java")).hasContent("class Old {}");
+    }
+
+    @Test
+    void commitOfARevisionStaysValidAsARevision() {
+        Source source = sourceWith(FILES, null);
+
+        String commit = repo().commit(source);
+
+        assertThat(repo().commit(new Source(source.repository(), commit, null))).isEqualTo(commit);
+        assertThatThrownBy(() -> repo().commit(new Source(source.repository(), "nao-existe", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

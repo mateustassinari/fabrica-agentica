@@ -131,6 +131,28 @@ public final class FakeRepo implements RepoPort {
     }
 
     @Override
+    public String commit(Source source) {
+        if (!revisions.containsKey(source.repository() + "@" + source.revision())) {
+            throw new IllegalArgumentException("Revisão não existe: " + source.revision());
+        }
+        return source.revision();
+    }
+
+    @Override
+    public void addFiles(Path workspace, Path folder) {
+        requireCheckout(workspace);
+        read(folder).forEach((path, content) -> {
+            try {
+                Path target = workspace.resolve(path.value());
+                Files.createDirectories(target.getParent());
+                Files.writeString(target, content);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    @Override
     public void discard(Path workspace) {
         requireCheckout(workspace);
         try (var walk = Files.walk(workspace)) {

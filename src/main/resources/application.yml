@@ -15,6 +15,9 @@ fabrica:
   trials:
     # Registro de cada tentativa (fabrica try): o que foi pedido, a resposta, o custo e o diff.
     dir: ${FABRICA_TRIALS_DIR:${user.home}/.fabrica/trials}
+  rounds:
+    # Rodadas (fabrica round): a configuração e a nota de cada tentativa.
+    dir: ${FABRICA_ROUNDS_DIR:${user.home}/.fabrica/rounds}
   agent:
     # Claude Code em modo de linha de comando (ADR 8).
     executable: ${FABRICA_CLAUDE:claude}

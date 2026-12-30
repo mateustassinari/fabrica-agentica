@@ -45,7 +45,7 @@ record TargetProfile(@Nullable WorkspacePath directory, ProtectedPaths protected
         return Arrays.stream(list.split(",", -1)).map(String::strip).toList();
     }
 
-    private static String required(Properties properties, String name, Path file) {
+    static String required(Properties properties, String name, Path file) {
         String value = properties.getProperty(name, "").strip();
         if (value.isEmpty()) {
             throw new IllegalArgumentException("Falta " + name + " em " + file);

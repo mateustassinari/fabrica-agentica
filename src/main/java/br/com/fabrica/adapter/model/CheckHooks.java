@@ -6,6 +6,8 @@ import br.com.fabrica.application.port.AgentPort.CheckRun;
 import br.com.fabrica.application.port.AgentPort.Checks;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -41,6 +43,15 @@ final class CheckHooks implements AutoCloseable {
             Files.copy(script, folder.resolve(SCRIPT));
         }
         return new CheckHooks(folder, checks);
+    }
+
+    /** O texto do script, que decide quando o agente volta. */
+    static String script() {
+        try (InputStream script = Objects.requireNonNull(CheckHooks.class.getResourceAsStream("/agent/" + SCRIPT))) {
+            return new String(script.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** A parte de hooks da configuração. Com {@code args}, nada passa por um shell. */
