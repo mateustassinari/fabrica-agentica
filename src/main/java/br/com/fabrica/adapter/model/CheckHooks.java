@@ -56,11 +56,15 @@ final class CheckHooks implements AutoCloseable {
 
     /** A parte de hooks da configuração. Com {@code args}, nada passa por um shell. */
     Map<String, Object> settings() {
+        List<Object> stop = List.of(Map.of(
+                "hooks", List.of(hook(CheckKind.BEFORE_FINISH, checks.beforeFinish()))));
+        if (checks.afterEdit().isEmpty()) {
+            return Map.of("Stop", stop);
+        }
         return Map.of(
                 "PostToolUse", List.of(Map.of("matcher", "Edit|Write",
                         "hooks", List.of(hook(CheckKind.AFTER_EDIT, checks.afterEdit())))),
-                "Stop", List.of(Map.of(
-                        "hooks", List.of(hook(CheckKind.BEFORE_FINISH, checks.beforeFinish())))));
+                "Stop", stop);
     }
 
     private Map<String, Object> hook(CheckKind kind, List<String> command) {

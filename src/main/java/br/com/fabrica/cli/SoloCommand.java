@@ -23,8 +23,8 @@ import picocli.CommandLine.Spec;
 @Command(
         name = "solo",
         mixinStandardHelpOptions = true,
-        description = "Copia o alvo e entrega a spec a um agente sozinho. O projeto é compilado a cada arquivo, e os "
-                + "testes rápidos rodam quando ele tenta terminar. Depois, o Verificador roda o build completo em uma "
+        description = "Copia o alvo e entrega a spec a um agente sozinho. Os testes rápidos "
+                + "rodam quando ele tenta terminar. Depois, o Verificador roda o build completo em uma "
                 + "cópia limpa. Sai com 0 se aprovado, 1 se reprovado e 3 se não deu para verificar.")
 public class SoloCommand implements Callable<Integer> {
 

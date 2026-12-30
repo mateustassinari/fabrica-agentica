@@ -96,6 +96,16 @@ class CheckHooksTest {
     }
 
     @Test
+    void withoutAnEditCommandOnlyTheFinalCheckIsInstalled() throws IOException {
+        var checks = new Checks(List.of(), List.of("bash", "build.sh"), 3, Duration.ofSeconds(1));
+
+        try (var onlyAtTheEnd = CheckHooks.install(checks)) {
+            assertThat(onlyAtTheEnd.settings()).containsOnlyKeys("Stop");
+        }
+        assertThat(hooks.settings()).containsOnlyKeys("PostToolUse", "Stop");
+    }
+
+    @Test
     void checkThatHangsIsStoppedAndReturned() throws Exception {
         Files.writeString(workspace.resolve("build.sh"), "echo começou; sleep 30");
         hooks.close();

@@ -13,6 +13,7 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 7 | [Estado atual e histórico em SQLite, gravados juntos](0007-estado-em-sqlite.md) | Aceita | 17/12/2026 |
 | 8 | [A IA trabalha pelo Claude Code, com uma porta separada para texto](0008-ia-pelo-claude-code.md) | Aceita | 21/12/2026 |
 | 9 | [Revisor de segurança obrigatório, além da análise automática](0009-revisor-de-seguranca.md) | Aceita | 21/12/2026 |
-| 10 | [O agente sozinho trabalha com verificação automática, sem papel de correção](0010-agente-sozinho.md) | Aceita | 30/12/2026 |
+| 10 | [O agente sozinho trabalha com verificação automática, sem papel de correção](0010-agente-sozinho.md) | Aceita; compilação a cada arquivo substituída pelo ADR 13 | 30/12/2026 |
 | 11 | [O Verificador confere em uma cópia limpa e tem três respostas](0011-verificador.md) | Aceita | 30/12/2026 |
 | 12 | [Uma tentativa só acerta se todos os testes escondidos passarem](0012-rodada-e-testes-escondidos.md) | Aceita | 30/12/2026 |
+| 13 | [O projeto é compilado quando o agente termina, e não a cada arquivo](0013-compilar-so-no-fim.md) | Aceita | 30/12/2026 |

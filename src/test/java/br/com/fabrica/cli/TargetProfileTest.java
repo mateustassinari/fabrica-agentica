@@ -22,7 +22,7 @@ class TargetProfileTest {
 
         assertThat(profile.directory()).isEqualTo(new WorkspacePath("targets/parcel-tracking"));
         assertThat(profile.protectedPaths().patterns()).contains("AGENTS.md", "build.gradle.kts");
-        assertThat(profile.afterEdit()).containsExactly("./gradlew", "testClasses");
+        assertThat(profile.afterEdit()).isEmpty();
         assertThat(profile.beforeFinish()).startsWith("./gradlew", "test");
         assertThat(profile.commands()).contains("./gradlew test", "./gradlew build")
                 .allMatch(command -> command.startsWith("./gradlew "));
@@ -49,6 +49,22 @@ class TargetProfileTest {
             assertThat(profile.tests().protects(new WorkspacePath("services/a/src/integrationTest/java/A.java"))).isTrue();
             assertThat(profile.tests().protects(new WorkspacePath("src/main/java/A.java"))).isFalse();
         }
+    }
+
+    /** Os dois alvos não pedem (ADR 13), mas outro pode pedir. */
+    @Test
+    void targetMayAskForCompilationAfterEachFile() throws IOException {
+        Files.writeString(temp.resolve("protegidos.txt"), "AGENTS.md\n");
+        Path file = Files.writeString(temp.resolve("alvo.properties"), """
+                protected-paths=protegidos.txt
+                after-edit=./gradlew testClasses
+                before-finish=./gradlew test
+                commands=./gradlew test
+                verify=./gradlew build
+                tests=**/src/test/**
+                """);
+
+        assertThat(TargetProfile.load(file).afterEdit()).containsExactly("./gradlew", "testClasses");
     }
 
     @Test

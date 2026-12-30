@@ -83,14 +83,14 @@ A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens
 
 ### Um agente sozinho, com verificação automática
 
-`fabrica solo` entrega uma spec a um agente e só o deixa terminar com os testes verdes ([ADR 10](docs/adr/0010-agente-sozinho.md)). O projeto é compilado a cada arquivo Java alterado; quando ele tenta terminar, os testes rápidos rodam e, se falharem, ele volta com o erro, até 3 vezes. É o lado do experimento sem papéis separados.
+`fabrica solo` entrega uma spec a um agente e só o deixa terminar com os testes verdes ([ADR 10](docs/adr/0010-agente-sozinho.md)). Quando ele tenta terminar, os testes rápidos rodam e, se falharem, ele volta com o erro, até 3 vezes. É o lado do experimento sem papéis separados.
 
 ```bash
 java -jar build/libs/fabrica-agentica.jar solo --target config/targets/parcel-tracking.properties \
   --revision r1-start --spec minha-spec.md
 ```
 
-O arquivo em [`config/targets`](config/targets) diz, para cada alvo, o que compilar, o que testar, quais comandos o agente pode rodar, quais caminhos não pode alterar e qual é o build completo. As ferramentas de arquivo do agente só alcançam a cópia do alvo. O código que ele escreve ainda roda sem isolamento.
+O arquivo em [`config/targets`](config/targets) diz, para cada alvo, o que testar, quais comandos o agente pode rodar, quais caminhos não pode alterar e qual é o build completo. As ferramentas de arquivo do agente só alcançam a cópia do alvo. O código que ele escreve ainda roda sem isolamento.
 
 ### O Verificador
 
