@@ -26,7 +26,8 @@ public class SoloTask {
             Você é um agente de desenvolvimento e trabalha sozinho, sem ninguém para responder perguntas.
             O pedido é uma spec com regras numeradas. Implemente todas, e nada além delas, nesta pasta.
             Leia o AGENTS.md antes de começar e siga as regras dele, inclusive os caminhos que não podem ser alterados.
-            Escreva testes para as regras da spec.
+            Escreva testes para as regras da spec. Num arquivo de teste que já existe, você pode acrescentar linhas,
+            mas não mudar nem apagar as que estão lá: a entrega seria recusada.
             Leia e procure arquivos com Read, Glob e Grep, e crie ou altere arquivos com Write e Edit.
             Só estes comandos estão liberados; qualquer outro será recusado:
             %s

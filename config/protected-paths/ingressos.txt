@@ -4,8 +4,8 @@
 # Um padrão por linha: * vale dentro de uma pasta, ** atravessa pastas, ? vale um caractere.
 # Esta lista fica no repositório da fábrica, e não no alvo, para o agente não poder editá-la.
 #
-# Os testes que já existem no alvo também são protegidos. Essa regra depende de saber quais
-# arquivos existiam no checkout, e entra com o Verificador.
+# Os testes que já existem no alvo também são protegidos: o Verificador compara com o ponto de partida
+# e recusa a linha mudada ou apagada (ADR 11).
 
 # CI e instruções dos agentes
 .github/**

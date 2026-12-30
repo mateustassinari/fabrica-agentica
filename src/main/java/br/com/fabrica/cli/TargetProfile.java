@@ -19,9 +19,11 @@ import org.jspecify.annotations.Nullable;
  * @param afterEdit comando que roda depois de cada arquivo Java alterado
  * @param beforeFinish comando que roda quando o agente tenta terminar
  * @param commands comandos que o agente pode rodar por conta própria
+ * @param verify build completo, que o Verificador roda em uma cópia limpa
+ * @param tests padrões dos arquivos de teste, no mesmo formato dos caminhos protegidos
  */
 record TargetProfile(@Nullable WorkspacePath directory, ProtectedPaths protectedPaths, List<String> afterEdit,
-        List<String> beforeFinish, List<String> commands) {
+        List<String> beforeFinish, List<String> commands, List<String> verify, ProtectedPaths tests) {
 
     static TargetProfile load(Path file) throws IOException {
         var properties = new Properties();
@@ -34,7 +36,13 @@ record TargetProfile(@Nullable WorkspacePath directory, ProtectedPaths protected
                 ProtectedPaths.parse(Files.readString(protectedPaths)),
                 words(required(properties, "after-edit", file)),
                 words(required(properties, "before-finish", file)),
-                Arrays.stream(required(properties, "commands", file).split(",", -1)).map(String::strip).toList());
+                items(required(properties, "commands", file)),
+                words(required(properties, "verify", file)),
+                ProtectedPaths.of(items(required(properties, "tests", file))));
+    }
+
+    private static List<String> items(String list) {
+        return Arrays.stream(list.split(",", -1)).map(String::strip).toList();
     }
 
     private static String required(Properties properties, String name, Path file) {

@@ -9,6 +9,7 @@ import br.com.fabrica.domain.WorkspacePath;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -111,4 +112,71 @@ public abstract class RepoPortContract {
         assertThatThrownBy(() -> repo().diff(other)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void diffTellsExtendedFilesFromRewrittenOnes() throws IOException {
+        Path workspace = repo().checkout(sourceWith(Map.of(
+                "Extended.java", "one\ntwo\n",
+                "Changed.java", "one\ntwo\n",
+                "Deleted.java", "one\n"), null));
+
+        Files.writeString(workspace.resolve("Extended.java"), "one\nbetween\ntwo\nend\n");
+        Files.writeString(workspace.resolve("Changed.java"), "one\nTWO\n");
+        Files.delete(workspace.resolve("Deleted.java"));
+        Files.writeString(workspace.resolve("New.java"), "one\n");
+
+        var diff = repo().diff(workspace);
+        assertThat(diff.changedFiles()).hasSize(4);
+        assertThat(diff.extended()).containsExactly(new WorkspacePath("Extended.java"));
+        assertThat(diff.rewritten()).containsExactlyInAnyOrder(
+                new WorkspacePath("Changed.java"), new WorkspacePath("Deleted.java"));
+    }
+
+    @Test
+    void changeAppliedToAFreshCopyGivesTheSameDiff() throws IOException {
+        Source source = sourceWith(FILES, new WorkspacePath("targets/app"));
+        Path delivered = repo().checkout(source);
+        Files.writeString(delivered.resolve("src/App.java"), "class App { int x; }");
+        Files.delete(delivered.resolve("src/Old.java"));
+        Files.writeString(delivered.resolve("src/New.java"), "class New {}\n");
+        var diff = repo().diff(delivered);
+
+        Path clean = repo().checkout(source);
+        repo().apply(clean, diff.patch(), List.of());
+
+        assertThat(repo().diff(clean)).isEqualTo(diff);
+    }
+
+    @Test
+    void exceptedFilesStayAsTheyWere() throws IOException {
+        Source source = sourceWith(FILES, new WorkspacePath("targets/app"));
+        Path delivered = repo().checkout(source);
+        Files.writeString(delivered.resolve("src/App.java"), "class App { int x; }");
+        Files.writeString(delivered.resolve("src/Old.java"), "class Old { int x; }");
+        Files.writeString(delivered.resolve("src/New.java"), "class New {}");
+
+        Path clean = repo().checkout(source);
+        repo().apply(clean, repo().diff(delivered).patch(),
+                List.of(new WorkspacePath("src/Old.java"), new WorkspacePath("src/New.java")));
+
+        assertThat(repo().diff(clean).changedFiles()).containsExactly(new WorkspacePath("src/App.java"));
+    }
+
+    @Test
+    void changeThatDoesNotFitIsRefused() {
+        Path workspace = repo().checkout(sourceWith(FILES, null));
+
+        assertThatThrownBy(() -> repo().apply(workspace, "isto não é um diff", List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void discardedCopyIsGoneAndOtherFoldersAreRefused(@TempDir Path other) {
+        Path workspace = repo().checkout(sourceWith(FILES, null));
+
+        repo().discard(workspace);
+
+        assertThat(workspace).doesNotExist();
+        assertThatThrownBy(() -> repo().discard(other)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(other).exists();
+    }
 }

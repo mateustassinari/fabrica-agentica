@@ -215,6 +215,51 @@ class GitWorkspacesTest extends RepoPortContract {
         assertThat(repo.diff(workspace).isEmpty()).isTrue();
     }
 
+    /** Um curinga no nome do arquivo não pode deixar outros de fora da mudança. */
+    @Test
+    void wildcardInAnExceptedNameMatchesOnlyThatFile() throws IOException {
+        Source source = sourceWith(Map.of("App.java", "class App {}"), null);
+        Path delivered = repo.checkout(source);
+        Files.writeString(delivered.resolve("*.java"), "um");
+        Files.writeString(delivered.resolve("New.java"), "dois");
+
+        Path clean = repo.checkout(source);
+        repo.apply(clean, repo.diff(delivered).patch(), List.of(new WorkspacePath("*.java")));
+
+        assertThat(repo.diff(clean).changedFiles()).containsExactly(new WorkspacePath("New.java"));
+    }
+
+    @Test
+    void binaryChangeIsAppliedAndCountsAsRewritten() throws IOException {
+        Source source = sourceWith(Map.of("App.java", "class App {}"), null);
+        Files.write(origin.resolve("logo.png"), new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, 1, 2});
+        git(origin, "add", "--all");
+        git(origin, "commit", "--quiet", "--message=logo");
+        Path delivered = repo.checkout(source);
+        Files.write(delivered.resolve("logo.png"), new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, 1, 2, 3});
+        var diff = repo.diff(delivered);
+
+        Path clean = repo.checkout(source);
+        repo.apply(clean, diff.patch(), List.of());
+
+        assertThat(repo.diff(clean)).isEqualTo(diff);
+        assertThat(diff.rewritten()).containsExactly(new WorkspacePath("logo.png"));
+    }
+
+    /** Apagar a cópia não segue os links que o agente deixou nela. */
+    @Test
+    void discardDoesNotFollowLinksNorTouchTheirTargets() throws IOException {
+        Path outside = Files.createDirectory(temp.resolve("fora"));
+        Files.writeString(outside.resolve("importante.txt"), "fica");
+        Path workspace = repo.checkout(sourceWith(Map.of("App.java", "class App {}"), null));
+        Files.createSymbolicLink(workspace.resolve("link"), outside);
+
+        repo.discard(workspace);
+
+        assertThat(outside.resolve("importante.txt")).hasContent("fica");
+        assertThat(temp.resolve("workspaces")).isEmptyDirectory();
+    }
+
     private static void write(Path root, Map<String, String> files) throws IOException {
         for (var file : files.entrySet()) {
             Path target = root.resolve(file.getKey());

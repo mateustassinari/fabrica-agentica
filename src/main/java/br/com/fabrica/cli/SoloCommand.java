@@ -24,10 +24,12 @@ import picocli.CommandLine.Spec;
         name = "solo",
         mixinStandardHelpOptions = true,
         description = "Copia o alvo e entrega a spec a um agente sozinho. O projeto é compilado a cada arquivo, e os "
-                + "testes rápidos rodam quando ele tenta terminar. Sai com 0 se ele terminou verde.")
+                + "testes rápidos rodam quando ele tenta terminar. Depois, o Verificador roda o build completo em uma "
+                + "cópia limpa. Sai com 0 se aprovado, 1 se reprovado e 3 se não deu para verificar.")
 public class SoloCommand implements Callable<Integer> {
 
     private final ObjectProvider<SoloTask> soloTask;
+    private final VerificationStep verification;
 
     @Spec
     private @Nullable CommandSpec commandSpec;
@@ -58,8 +60,13 @@ public class SoloCommand implements Callable<Integer> {
             description = "Tempo máximo de cada verificação (padrão: ${DEFAULT-VALUE})")
     private int checkTimeoutMinutes = 10;
 
-    public SoloCommand(ObjectProvider<SoloTask> soloTask) {
+    @Option(names = "--verify-timeout-minutes", defaultValue = "30",
+            description = "Tempo máximo de cada build do Verificador (padrão: ${DEFAULT-VALUE})")
+    private int verifyTimeoutMinutes = 30;
+
+    public SoloCommand(ObjectProvider<SoloTask> soloTask, VerificationStep verification) {
         this.soloTask = soloTask;
+        this.verification = verification;
     }
 
     @Override
@@ -77,6 +84,12 @@ public class SoloCommand implements Callable<Integer> {
         PrintWriter out = Objects.requireNonNull(commandSpec, "o picocli injeta o spec").commandLine().getOut();
         out.printf("Spec: %s%n", specFile);
         TrialReport.print(out, outcome.trial(), outcome.record());
-        return outcome.green() ? 0 : 1;
+        if (outcome.trial().result().outcome() != AgentPort.Outcome.COMPLETED) {
+            out.printf("Sem verificação: o agente não terminou o trabalho%n");
+            out.flush();
+            return 1;
+        }
+        return verification.run(out, profile, source, outcome.trial().diff().patch(), outcome.record(),
+                Duration.ofMinutes(verifyTimeoutMinutes));
     }
 }

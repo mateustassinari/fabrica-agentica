@@ -7,6 +7,7 @@ import br.com.fabrica.domain.WorkspacePath;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +36,19 @@ class TargetProfileTest {
         assertThat(profile.directory()).isNull();
         assertThat(profile.protectedPaths().patterns()).contains("services/inventory/**", "services/demo/**");
         assertThat(profile.commands()).allMatch(command -> command.startsWith("./gradlew :services:principal:"));
+    }
+
+    /** O Verificador não reaproveita resultado de build, e conhece os testes que já existem. */
+    @Test
+    void everyTargetHasACompleteBuildAndItsTestFiles() throws IOException {
+        for (String name : List.of("ingressos", "parcel-tracking")) {
+            TargetProfile profile = TargetProfile.load(Path.of("config/targets/" + name + ".properties"));
+
+            assertThat(profile.verify()).containsExactly("./gradlew", "build", "--no-build-cache", "--no-daemon");
+            assertThat(profile.tests().protects(new WorkspacePath("src/test/java/A.java"))).isTrue();
+            assertThat(profile.tests().protects(new WorkspacePath("services/a/src/integrationTest/java/A.java"))).isTrue();
+            assertThat(profile.tests().protects(new WorkspacePath("src/main/java/A.java"))).isFalse();
+        }
     }
 
     @Test
