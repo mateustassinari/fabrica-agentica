@@ -6,13 +6,17 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fabrica.application.Verification;
+import br.com.fabrica.application.Verifier;
 import br.com.fabrica.application.port.AgentPort;
 import br.com.fabrica.application.port.ModelPort;
+import br.com.fabrica.application.port.RepoPort;
 import br.com.fabrica.domain.Approval;
 import br.com.fabrica.domain.ContentHash;
 import br.com.fabrica.domain.Gate;
 import br.com.fabrica.domain.ProtectedPaths;
 import br.com.fabrica.domain.WorkspacePath;
+import br.com.fabrica.fake.FakeBuild;
 import br.com.fabrica.fake.FakeRepo;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -33,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -277,6 +282,27 @@ class ConstitutionTest {
     private static boolean isWrittenByHand(Path file) {
         Path relative = PARCEL_TRACKING.relativize(file);
         return !relative.startsWith("build") && !relative.startsWith(".gradle") && !file.toString().endsWith(".jar");
+    }
+
+    /** Com a lista real do sistema novo: nem caminho protegido, nem teste que já existia. */
+    @Test
+    void F7_verifierRefusesProtectedPathsAndChangedTests(@TempDir Path root) throws IOException {
+        var protectedPaths = ProtectedPaths.parse(Files.readString(PARCEL_TRACKING_PROTECTED_PATHS));
+        var tests = ProtectedPaths.of(List.of("**/src/test/**"));
+        var source = new RepoPort.Source("alvo", "v1", null);
+        for (var change : Map.of("build.gradle.kts", "plugins { }", "src/test/java/OldTest.java", "// apagado").entrySet()) {
+            var repo = new FakeRepo(root).revision("alvo", "v1", Map.of(
+                    "build.gradle.kts", "plugins {}", "src/test/java/OldTest.java", "@Test void old() {}"));
+            Path workspace = repo.checkout(source);
+            Files.writeString(workspace.resolve(change.getKey()), change.getValue());
+
+            // Sem resultado combinado no build: a recusa vem antes dele.
+            var verification = new Verifier(repo, new FakeBuild(), Clock.systemUTC()).verify(new Verifier.Request(source,
+                    repo.diff(workspace).patch(), protectedPaths, tests, List.of("build"), Duration.ofMinutes(1)));
+
+            assertThat(verification.verdict()).isEqualTo(Verification.Verdict.REJECTED);
+            assertThat(verification.reasons()).singleElement().asString().contains(change.getKey());
+        }
     }
 
     // F8: aprovação humana vale só para o hash aprovado

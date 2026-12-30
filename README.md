@@ -4,7 +4,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite e um agente sozinho que implementa uma spec com verificação automática. Ainda sem os papéis separados.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite, um agente sozinho que implementa uma spec com verificação automática e o Verificador. Ainda sem os papéis separados.
 
 ## A pergunta
 
@@ -21,7 +21,7 @@ pedido → Planner (spec, plano e tarefas) → você aprova → Tester (testes d
                                                        (após N falhas ou fim do orçamento: escala para você)
 ```
 
-- **O Verificador não é IA:** roda build, testes, regras de arquitetura e análise de segurança, e decide sozinho se está verde.
+- **O Verificador não é IA:** roda build, testes e regras de arquitetura em uma cópia limpa, e decide sozinho se está verde. A análise de segurança ainda vai entrar nele.
 - **O Tester só vê a spec,** nunca o código; parte dos testes que ele escreve fica escondida do Builder e do Fixer, para pegar solução que só decorou a prova.
 - **Nada é integrado sozinho:** a Fábrica nunca faz merge.
 
@@ -90,7 +90,18 @@ java -jar build/libs/fabrica-agentica.jar solo --target config/targets/parcel-tr
   --revision r1-start --spec minha-spec.md
 ```
 
-O arquivo em [`config/targets`](config/targets) diz, para cada alvo, o que compilar, o que testar, quais comandos o agente pode rodar e quais caminhos não pode alterar. As ferramentas de arquivo do agente só alcançam a cópia do alvo. O código que ele escreve ainda roda sem isolamento.
+O arquivo em [`config/targets`](config/targets) diz, para cada alvo, o que compilar, o que testar, quais comandos o agente pode rodar, quais caminhos não pode alterar e qual é o build completo. As ferramentas de arquivo do agente só alcançam a cópia do alvo. O código que ele escreve ainda roda sem isolamento.
+
+### O Verificador
+
+Quando o agente termina, o Verificador monta a entrega em uma cópia limpa do alvo e roda o build completo, com os testes de integração (precisa de Docker). Ele recusa a entrega que altera um caminho protegido ou muda um teste que já existia ([ADR 11](docs/adr/0011-verificador.md)). O comando termina com 0 se aprovado, 1 se reprovado e 3 se não deu para verificar, como quando o Docker não responde.
+
+Para conferir de novo um trabalho guardado, sem chamar a IA:
+
+```bash
+java -jar build/libs/fabrica-agentica.jar verify --target config/targets/parcel-tracking.properties \
+  --trial ~/.fabrica/trials/<id>
+```
 
 ## Documentação
 

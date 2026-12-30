@@ -6,9 +6,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Cópia isolada do alvo (ADR 4): só a pasta pedida, em um Git novo com um commit só, sem histórico,
@@ -104,11 +108,78 @@ public final class GitWorkspaces implements RepoPort {
                     .map(WorkspacePath::new)
                     .sorted()
                     .toList();
-            return new Diff(changed, patch);
+            // Só os arquivos que já existiam: linhas acrescentadas, linhas tiradas e caminho.
+            String counts = GitCommand.run(folder, concat(STABLE_OUTPUT, compare,
+                    List.of("--minimal", "--diff-filter=a", "--numstat", "-z", start)), shadow);
+            List<WorkspacePath> extended = new ArrayList<>();
+            List<WorkspacePath> rewritten = new ArrayList<>();
+            for (String line : counts.split("\0", -1)) {
+                if (!line.isEmpty()) {
+                    String[] parts = line.split("\t", 3);
+                    // Arquivo binário vem com "-" no lugar dos números, e troca só de permissão, com 0 e 0.
+                    boolean onlyAdded = parts[1].equals("0") && !parts[0].equals("0");
+                    (onlyAdded ? extended : rewritten).add(new WorkspacePath(parts[2]));
+                }
+            }
+            return new Diff(changed, extended, rewritten, patch);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {
             deleteQuietly(index);
+        }
+    }
+
+    @Override
+    public void apply(Path workspace, String patch, Collection<WorkspacePath> except) {
+        requireCheckout(workspace);
+        List<String> command = new ArrayList<>(List.of("apply", "--binary", "--whitespace=nowarn"));
+        except.forEach(path -> command.add("--exclude=" + literal(path)));
+        try {
+            Path file = Files.createTempFile("fabrica-", ".patch");
+            try {
+                Files.writeString(file, patch);
+                command.add(file.toString());
+                GitCommand.run(workspace, command);
+            } finally {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (GitCommand.GitException e) {
+            throw new IllegalArgumentException("A mudança não cabe nesta cópia: " + e.getMessage(), e);
+        }
+    }
+
+    /** O {@code --exclude} do git lê curingas: aqui, cada caminho vale só por ele mesmo. */
+    private static String literal(WorkspacePath path) {
+        return path.value().replaceAll("[*?\\[\\]]", "\\\\$0");
+    }
+
+    @Override
+    public void discard(Path workspace) {
+        Path baseline = requireCheckout(workspace);
+        deleteTree(workspace.toAbsolutePath().normalize());
+        deleteTree(baseline);
+    }
+
+    /** Confere que a pasta é uma cópia criada aqui e devolve a referência dela. */
+    private Path requireCheckout(Path workspace) {
+        Path folder = workspace.toAbsolutePath().normalize();
+        Path baseline = folder.resolveSibling(folder.getFileName() + BASELINE_SUFFIX);
+        if (!root.equals(folder.getParent()) || !Files.isDirectory(baseline) || !Files.isDirectory(folder)) {
+            throw new IllegalArgumentException("Pasta que não veio de um checkout: " + workspace);
+        }
+        return baseline;
+    }
+
+    /** Um link é apagado como link: o que ele aponta não é tocado. */
+    private static void deleteTree(Path folder) {
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Não foi possível apagar a cópia " + folder, e);
         }
     }
 

@@ -7,6 +7,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,8 @@ public final class FakeRepo implements RepoPort {
     private final Path root;
     private final Map<String, SortedMap<WorkspacePath, String>> revisions = new HashMap<>();
     private final Map<Path, SortedMap<WorkspacePath, String>> checkouts = new HashMap<>();
+    /** O que cada patch devolvido por {@link #diff} muda: o texto novo, ou {@code null} se apagou. */
+    private final Map<String, SortedMap<WorkspacePath, @Nullable String>> patches = new HashMap<>();
 
     /** @param root pasta temporária do teste ({@code @TempDir}), apagada pelo JUnit */
     public FakeRepo(Path root) {
@@ -69,17 +73,80 @@ public final class FakeRepo implements RepoPort {
         paths.addAll(after.keySet());
 
         List<WorkspacePath> changed = new ArrayList<>();
+        List<WorkspacePath> extended = new ArrayList<>();
+        List<WorkspacePath> rewritten = new ArrayList<>();
+        var contents = new TreeMap<WorkspacePath, @Nullable String>();
         var patch = new StringBuilder();
         for (WorkspacePath path : paths) {
             String old = before.get(path);
             String current = after.get(path);
             if (old == null || !old.equals(current)) {
                 changed.add(path);
+                contents.put(path, current);
+                if (old != null) {
+                    (current != null && onlyAdds(old, current) ? extended : rewritten).add(path);
+                }
                 patch.append("=== ").append(path).append('\n')
                         .append(current == null ? "(apagado)" : current).append('\n');
             }
         }
-        return new Diff(changed, patch.toString());
+        patches.put(patch.toString(), contents);
+        return new Diff(changed, extended, rewritten, patch.toString());
+    }
+
+    /** As linhas antigas continuam todas lá, na mesma ordem. */
+    private static boolean onlyAdds(String old, String current) {
+        var remaining = new ArrayList<>(old.lines().toList());
+        for (String line : current.lines().toList()) {
+            if (!remaining.isEmpty() && remaining.getFirst().equals(line)) {
+                remaining.removeFirst();
+            }
+        }
+        return remaining.isEmpty();
+    }
+
+    @Override
+    public void apply(Path workspace, String patch, Collection<WorkspacePath> except) {
+        requireCheckout(workspace);
+        var contents = patches.get(patch);
+        if (contents == null) {
+            throw new IllegalArgumentException("A mudança não cabe nesta cópia");
+        }
+        try {
+            for (var change : contents.entrySet()) {
+                Path file = workspace.resolve(change.getKey().value());
+                if (except.contains(change.getKey())) {
+                    continue;
+                }
+                if (change.getValue() == null) {
+                    Files.delete(file);
+                } else {
+                    Files.createDirectories(file.getParent());
+                    Files.writeString(file, change.getValue());
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void discard(Path workspace) {
+        requireCheckout(workspace);
+        try (var walk = Files.walk(workspace)) {
+            for (Path file : walk.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        checkouts.remove(workspace);
+    }
+
+    private void requireCheckout(Path workspace) {
+        if (!checkouts.containsKey(workspace)) {
+            throw new IllegalArgumentException("Pasta que não veio deste repositório: " + workspace);
+        }
     }
 
     /** Os arquivos da pasta pedida, com o caminho relativo a ela, como na cópia real. */

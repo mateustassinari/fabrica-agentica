@@ -1,10 +1,14 @@
 package br.com.fabrica.adapter.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import br.com.fabrica.application.Trial;
+import br.com.fabrica.application.Verification;
 import br.com.fabrica.application.port.AgentPort;
+import br.com.fabrica.application.port.BuildPort;
 import br.com.fabrica.application.port.RepoPort;
+import br.com.fabrica.domain.ContentHash;
 import br.com.fabrica.domain.RunId;
 import br.com.fabrica.domain.WorkspacePath;
 import java.io.IOException;
@@ -47,5 +51,35 @@ class FileTrialArchiveTest {
         assertThat(json.path("diff").path("protectedTouched").get(0).asString()).isEqualTo("AGENTS.md");
         assertThat(json.path("source").path("directory").asString()).isEqualTo("targets/parcel-tracking");
         assertThat(json.path("tookSeconds").asLong()).isEqualTo(42);
+    }
+
+    @Test
+    void everyVerificationIsKeptWithItsBuildLogs() throws IOException {
+        Path trial = Files.createDirectory(temp.resolve("registro"));
+        Files.writeString(trial.resolve("trial.json"), "{}");
+        var red = new BuildPort.BuildRun(BuildPort.BuildOutcome.RED, new BuildPort.Tests(5, 1, 0), List.of("a() falhou"),
+                Duration.ofSeconds(30), "saída do build");
+        var rejected = new Verification(Verification.Verdict.REJECTED, ContentHash.of("diff"), List.of("O build falhou"),
+                List.of(new Verification.Build(Verification.Scope.DELIVERED, red)), Duration.ofSeconds(31));
+        var archive = new FileTrialArchive(temp.resolve("trials"));
+
+        Path first = archive.save(trial, rejected);
+        Path second = archive.save(trial, rejected);
+
+        assertThat(first).hasFileName("verification-1.json");
+        assertThat(second).hasFileName("verification-2.json");
+        JsonNode json = JsonMapper.builder().build().readTree(Files.readString(first));
+        assertThat(json.path("verdict").asString()).isEqualTo("REJECTED");
+        assertThat(json.path("artifact").asString()).isEqualTo(ContentHash.of("diff").hex());
+        assertThat(json.path("builds").get(0).path("failedTests").asInt()).isEqualTo(1);
+        assertThat(trial.resolve(json.path("builds").get(0).path("log").asString())).hasContent("saída do build");
+    }
+
+    @Test
+    void folderWithoutATrialIsRefused() {
+        var approved = new Verification(Verification.Verdict.APPROVED, ContentHash.of("diff"), List.of(), List.of(),
+                Duration.ZERO);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> new FileTrialArchive(temp).save(temp, approved));
     }
 }

@@ -1,8 +1,11 @@
 package br.com.fabrica.adapter.archive;
 
 import br.com.fabrica.application.Trial;
+import br.com.fabrica.application.Verification;
 import br.com.fabrica.application.port.AgentPort;
+import br.com.fabrica.application.port.BuildPort;
 import br.com.fabrica.application.port.TrialArchive;
+import br.com.fabrica.application.port.VerificationArchive;
 import br.com.fabrica.domain.WorkspacePath;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -23,9 +26,10 @@ import tools.jackson.databind.node.StringNode;
 /**
  * Uma pasta por tentativa: {@code trial.json} (o pedido, a resposta, os passos e o custo),
  * {@code diff.patch} (o que mudou) e {@code transcript.jsonl} (a conversa inteira do agente).
+ * Cada verificação acrescenta {@code verification-<n>.json}, com o resultado, e a saída de cada build.
  * Arquivos simples, para ler sem a Fábrica.
  */
-public final class FileTrialArchive implements TrialArchive {
+public final class FileTrialArchive implements TrialArchive, VerificationArchive {
 
     static final String SUMMARY = "trial.json";
     static final String PATCH = "diff.patch";
@@ -77,6 +81,49 @@ public final class FileTrialArchive implements TrialArchive {
         } catch (IOException e) {
             throw new UncheckedIOException("Não foi possível guardar a tentativa", e);
         }
+    }
+
+    @Override
+    public Path save(Path trial, Verification verification) {
+        if (!Files.exists(trial.resolve(SUMMARY))) {
+            throw new IllegalArgumentException("Pasta sem o registro de um trabalho: " + trial);
+        }
+        int number = 1;
+        while (Files.exists(trial.resolve("verification-" + number + ".json"))) {
+            number++;
+        }
+        String name = "verification-" + number;
+        try {
+            List<Map<String, Object>> builds = new ArrayList<>();
+            for (Verification.Build build : verification.builds()) {
+                String log = name + "-build-" + (builds.size() + 1) + ".log";
+                Files.writeString(trial.resolve(log), build.run().log());
+                builds.add(build(build, log));
+            }
+            Map<String, Object> summary = new LinkedHashMap<>();
+            summary.put("verdict", verification.verdict().name());
+            summary.put("artifact", verification.artifact().hex());
+            summary.put("reasons", verification.reasons());
+            summary.put("tookSeconds", verification.took().toSeconds());
+            summary.put("builds", builds);
+            return Files.writeString(trial.resolve(name + ".json"), JSON.writeValueAsString(summary));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Não foi possível guardar a verificação", e);
+        }
+    }
+
+    private static Map<String, Object> build(Verification.Build build, String log) {
+        BuildPort.BuildRun run = build.run();
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("scope", build.scope().name());
+        summary.put("outcome", run.outcome().name());
+        summary.put("tookSeconds", run.took().toSeconds());
+        summary.put("tests", run.tests().total());
+        summary.put("failedTests", run.tests().failed());
+        summary.put("skippedTests", run.tests().skipped());
+        summary.put("problems", run.problems());
+        summary.put("log", log);
+        return summary;
     }
 
     /**

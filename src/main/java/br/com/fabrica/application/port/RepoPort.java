@@ -3,6 +3,7 @@ package br.com.fabrica.application.port;
 import br.com.fabrica.domain.ContentHash;
 import br.com.fabrica.domain.WorkspacePath;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -44,15 +45,36 @@ public interface RepoPort {
     Diff diff(Path workspace);
 
     /**
+     * Aplica numa cópia nova a mudança feita em outra, da mesma origem.
+     *
+     * @param except arquivos que ficam como estavam
+     * @throws IllegalArgumentException se a mudança não couber nesta cópia
+     */
+    void apply(Path workspace, String patch, Collection<WorkspacePath> except);
+
+    /** Apaga uma cópia feita por {@link #checkout}. Outra pasta é recusada. */
+    void discard(Path workspace);
+
+    /**
      * Uma mudança no alvo.
      *
      * @param changedFiles arquivos criados, alterados ou apagados, em ordem
+     * @param extended os que já existiam e só ganharam linhas
+     * @param rewritten os que já existiam e perderam ou mudaram alguma linha, ou foram apagados
      * @param patch a mudança em texto
      */
-    record Diff(List<WorkspacePath> changedFiles, String patch) {
+    record Diff(List<WorkspacePath> changedFiles, List<WorkspacePath> extended, List<WorkspacePath> rewritten,
+            String patch) {
 
         public Diff {
             changedFiles = List.copyOf(changedFiles);
+            extended = List.copyOf(extended);
+            rewritten = List.copyOf(rewritten);
+        }
+
+        /** Mudança só com arquivos novos. */
+        public Diff(List<WorkspacePath> changedFiles, String patch) {
+            this(changedFiles, List.of(), List.of(), patch);
         }
 
         public boolean isEmpty() {
