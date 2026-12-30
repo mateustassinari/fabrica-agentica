@@ -2,7 +2,6 @@ package br.com.fabrica.cli;
 
 import br.com.fabrica.adapter.archive.FileTrialArchive;
 import br.com.fabrica.adapter.model.ReplayAgent;
-import br.com.fabrica.application.Trial;
 import br.com.fabrica.application.TryTask;
 import br.com.fabrica.application.port.AgentPort;
 import br.com.fabrica.application.port.RepoPort;
@@ -10,7 +9,6 @@ import br.com.fabrica.domain.ProtectedPaths;
 import br.com.fabrica.domain.WorkspacePath;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -97,7 +95,11 @@ public class TryCommand implements Callable<Integer> {
         var outcome = flow.run(new TryTask.Request(source, request, protectedPaths, model,
                 Duration.ofMinutes(timeoutMinutes)));
         PrintWriter out = command.commandLine().getOut();
-        print(out, outcome.trial(), outcome.record());
+        if (replay != null) {
+            out.printf("Repetição sem IA da gravação em %s%n", replay);
+        }
+        out.printf("Tarefa: %s%n", outcome.trial().task());
+        TrialReport.print(out, outcome.trial(), outcome.record());
         if (export != null) {
             out.printf("Exportado sem dados pessoais para: %s%n", archive.getObject().export(outcome.record(), export));
             out.flush();
@@ -105,38 +107,5 @@ public class TryCommand implements Callable<Integer> {
         boolean ok = outcome.trial().result().outcome() == AgentPort.Outcome.COMPLETED
                 && outcome.trial().protectedTouched().isEmpty();
         return ok ? 0 : 1;
-    }
-
-    private void print(PrintWriter out, Trial trial, Path record) {
-        AgentPort.Result result = trial.result();
-        AgentPort.Usage usage = result.usage();
-        if (replay != null) {
-            out.printf("Repetição sem IA da gravação em %s%n", replay);
-        }
-        out.printf("Tarefa: %s%n", trial.task());
-        if (!result.steps().isEmpty()) {
-            out.printf("Passos do agente (%d):%n", result.steps().size());
-            result.steps().forEach(step -> out.printf("  %s%n", step));
-        }
-        out.printf("Resultado: %s%n", result.outcome());
-        if (!result.failure().isEmpty()) {
-            out.printf("Motivo: %s%n", result.failure());
-        }
-        out.printf("Agente: Claude Code %s, modelo %s, %d turnos, %d s%n", result.agentVersion(), result.model(),
-                result.turns(), trial.took().toSeconds());
-        out.printf("Tokens: %d (entrada %d, cache gravado %d, cache lido %d, saída %d)%n", usage.totalTokens(),
-                usage.inputTokens(), usage.cacheWriteTokens(), usage.cacheReadTokens(), usage.outputTokens());
-        out.printf("Custo pela tabela da API: US$ %s%n", usage.costUsd().setScale(4, RoundingMode.HALF_UP).toPlainString());
-        out.printf("Arquivos alterados (%d):%n", trial.diff().changedFiles().size());
-        trial.diff().changedFiles().forEach(file -> out.printf("  %s%n", file));
-        if (!trial.protectedTouched().isEmpty()) {
-            out.printf("ATENÇÃO, caminhos protegidos alterados: %s%n", trial.protectedTouched());
-        }
-        if (!result.finalText().isBlank()) {
-            out.printf("Resposta do agente:%n%s%n", result.finalText().strip());
-        }
-        out.printf("Pasta de trabalho: %s%n", trial.workspace());
-        out.printf("Registro: %s%n", record);
-        out.flush();
     }
 }

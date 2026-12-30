@@ -1,11 +1,14 @@
 package br.com.fabrica.application.port;
 
+import br.com.fabrica.domain.ProtectedPaths;
 import br.com.fabrica.domain.Role;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Um agente que trabalha em uma pasta: lê, edita e roda comandos até terminar o pedido (ADR 8).
@@ -23,9 +26,11 @@ public interface AgentPort {
      * @param tools ferramentas liberadas, pelo nome que o agente usa; lista vazia deixa o agente só responder
      * @param model modelo pedido ao agente
      * @param timeout tempo máximo; depois dele, o agente é interrompido
+     * @param protectedPaths caminhos que o agente não consegue alterar (constituição, F7)
+     * @param checks verificações que rodam sozinhas enquanto ele trabalha; {@code null} para nenhuma
      */
     record Request(Role role, Path workspace, String instructions, String task, List<String> tools, String model,
-            Duration timeout) {
+            Duration timeout, ProtectedPaths protectedPaths, @Nullable Checks checks) {
 
         public Request {
             tools = List.copyOf(tools);
@@ -33,6 +38,52 @@ public interface AgentPort {
                 throw new IllegalArgumentException("Tempo máximo precisa ser positivo: " + timeout);
             }
         }
+
+        /** Pedido sem caminhos protegidos nem verificações. */
+        public Request(Role role, Path workspace, String instructions, String task, List<String> tools, String model,
+                Duration timeout) {
+            this(role, workspace, instructions, task, tools, model, timeout, ProtectedPaths.of(List.of()), null);
+        }
+    }
+
+    /**
+     * Verificações que rodam sem o agente pedir. Quando uma falha, ele recebe o erro e continua.
+     *
+     * @param afterEdit comando que roda depois de cada arquivo Java alterado
+     * @param beforeFinish comando que roda quando o agente tenta terminar
+     * @param maxReturns quantas vezes a verificação do fim manda o agente de volta; depois, ele termina assim mesmo
+     * @param timeout tempo máximo de cada verificação
+     */
+    record Checks(List<String> afterEdit, List<String> beforeFinish, int maxReturns, Duration timeout) {
+
+        public Checks {
+            afterEdit = List.copyOf(afterEdit);
+            beforeFinish = List.copyOf(beforeFinish);
+            if (afterEdit.isEmpty() || beforeFinish.isEmpty()) {
+                throw new IllegalArgumentException("Verificação sem comando");
+            }
+            if (maxReturns < 0 || timeout.isNegative() || timeout.isZero()) {
+                throw new IllegalArgumentException("Limites de verificação inválidos: " + maxReturns + ", " + timeout);
+            }
+        }
+    }
+
+    /** Em que momento uma verificação rodou. */
+    enum CheckKind {
+        AFTER_EDIT,
+        BEFORE_FINISH
+    }
+
+    /** O que uma verificação decidiu. */
+    enum CheckOutcome {
+        PASSED,
+        /** Falhou, e o agente recebeu o erro para corrigir. */
+        RETURNED,
+        /** Falhou com as voltas esgotadas: o agente terminou com a verificação vermelha. */
+        GAVE_UP
+    }
+
+    record CheckRun(CheckKind kind, CheckOutcome outcome, Duration took) {
     }
 
     /** Como o trabalho terminou. */
@@ -54,20 +105,58 @@ public interface AgentPort {
      * @param failure por que falhou, quando falhou
      * @param steps o que o agente fez, um passo por linha ({@code Read src/App.java}, {@code Bash ./gradlew test})
      * @param transcript a conversa inteira, como o programa do agente a entregou, para guardar e auditar
+     * @param checks as verificações que rodaram sozinhas, em ordem
      */
     record Result(Outcome outcome, String finalText, Usage usage, String model, String agentVersion, int turns,
-            Map<String, List<String>> environment, String failure, List<String> steps, List<String> transcript) {
+            Map<String, List<String>> environment, String failure, List<String> steps, List<String> transcript,
+            List<CheckRun> checks) {
+
+        /** Ferramentas que abrem ou alteram arquivos. O caminho de um passo dentro da pasta é sempre relativo. */
+        private static final Pattern OUTSIDE = Pattern.compile("(Read|Edit|Write|Glob|Grep) (/|~|\\.\\.(/|$)).*");
 
         public Result {
             environment = Map.copyOf(environment);
             steps = List.copyOf(steps);
             transcript = List.copyOf(transcript);
+            checks = List.copyOf(checks);
+        }
+
+        /** Resultado sem verificações. */
+        public Result(Outcome outcome, String finalText, Usage usage, String model, String agentVersion, int turns,
+                Map<String, List<String>> environment, String failure, List<String> steps, List<String> transcript) {
+            this(outcome, finalText, usage, model, agentVersion, turns, environment, failure, steps, transcript,
+                    List.of());
         }
 
         /** Resultado sem passos nem conversa, como o de um agente falso. */
         public Result(Outcome outcome, String finalText, Usage usage, String model, String agentVersion, int turns,
                 Map<String, List<String>> environment, String failure) {
             this(outcome, finalText, usage, model, agentVersion, turns, environment, failure, List.of(), List.of());
+        }
+
+        public Result withChecks(List<CheckRun> runs) {
+            return new Result(outcome, finalText, usage, model, agentVersion, turns, environment, failure, steps,
+                    transcript, runs);
+        }
+
+        /** Quantas vezes o agente tentou terminar e foi mandado de volta. */
+        public long returns() {
+            return checks.stream().filter(run -> run.kind() == CheckKind.BEFORE_FINISH
+                    && run.outcome() == CheckOutcome.RETURNED).count();
+        }
+
+        /** O agente terminou com a verificação do fim verde. Sem verificação registrada, a resposta é não. */
+        public boolean finishedGreen() {
+            return outcome == Outcome.COMPLETED && checks.stream()
+                    .filter(run -> run.kind() == CheckKind.BEFORE_FINISH)
+                    .reduce((first, second) -> second)
+                    .map(run -> run.outcome() == CheckOutcome.PASSED)
+                    .orElse(false);
+        }
+
+        /** Tentativas de abrir ou alterar algo fora da pasta de trabalho, recusadas ou não. */
+        public List<String> outsideSteps() {
+            return steps.stream().filter(step -> OUTSIDE.matcher(step).matches()).toList();
         }
     }
 

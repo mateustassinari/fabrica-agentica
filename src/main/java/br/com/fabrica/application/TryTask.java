@@ -66,7 +66,7 @@ public class TryTask {
         Instant started = Instant.now(clock);
         Path workspace = repo.checkout(request.source());
         AgentPort.Result result = agent.work(new AgentPort.Request(Role.BUILDER, workspace, INSTRUCTIONS,
-                request.task(), TOOLS, request.model(), request.timeout()));
+                request.task(), TOOLS, request.model(), request.timeout(), request.protectedPaths(), null));
         RepoPort.Diff diff = repo.diff(workspace);
         var trial = new Trial(id, started, Duration.between(started, Instant.now(clock)), request.source(),
                 request.task(), workspace, result, diff, request.protectedPaths().touchedBy(diff.changedFiles()));

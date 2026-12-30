@@ -35,6 +35,11 @@ public final class FakeAgent implements AgentPort {
         return then(role, files, result);
     }
 
+    /** O papel escreve estes arquivos e termina com este resultado. */
+    public FakeAgent writes(Role role, Map<String, String> files, Result result) {
+        return then(role, files, result);
+    }
+
     /** O papel termina com este resultado, sem mexer em arquivo. */
     public FakeAgent answers(Role role, Result result) {
         return then(role, Map.of(), result);

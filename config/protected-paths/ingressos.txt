@@ -35,13 +35,18 @@ libs/testing/**
 # Fora da tarefa: o experimento trabalha só no módulo de catálogo.
 # Lista do que é proibido: cada serviço ou módulo novo do alvo precisa entrar aqui.
 libs/outbox/**
+libs/rate-limit/**
+libs/telemetry/**
 services/inventory/**
 services/queue/**
 services/principal/checkout/**
+services/principal/identity/**
 services/principal/payment/**
 services/notification/**
 services/fake-psp/**
+services/demo/**
 infra/**
+simulation/**
 
 # O app do principal: a montagem dos módulos, a configuração e os testes de integração e de
 # arquitetura do catálogo. O agente trabalha dentro de services/principal/catalog.

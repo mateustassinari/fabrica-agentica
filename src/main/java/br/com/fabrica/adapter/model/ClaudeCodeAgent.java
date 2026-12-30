@@ -27,6 +27,10 @@ import tools.jackson.databind.json.JsonMapper;
  * sem memória automática, sem {@code CLAUDE.md}, sem skills, sem servidores MCP, sem sessão salva e
  * sem as ferramentas de internet. As variáveis de ambiente da máquina não passam, a não ser as
  * poucas que o programa precisa para rodar.
+ *
+ * <p>As ferramentas de arquivo só alcançam a pasta de trabalho ({@code --restricted}), e as
+ * configurações que o alvo trouxer em {@code .claude} são ignoradas. As verificações automáticas são
+ * hooks do Claude Code, com o script e o diário fora da pasta de trabalho.
  */
 public final class ClaudeCodeAgent implements AgentPort {
 
@@ -65,9 +69,20 @@ public final class ClaudeCodeAgent implements AgentPort {
             return failed(request, installed, "Versão do Claude Code instalada (" + installed
                     + ") diferente da exigida (" + settings.version() + ")");
         }
+        if (request.checks() == null) {
+            return run(request, installed, command(request, null));
+        }
+        try (var hooks = CheckHooks.install(request.checks())) {
+            return run(request, installed, command(request, hooks)).withChecks(hooks.runs());
+        } catch (IOException e) {
+            return failed(request, installed, "Não foi possível preparar as verificações: " + e.getMessage());
+        }
+    }
+
+    private Result run(Request request, String installed, List<String> command) {
         Process process;
         try {
-            process = processBuilder(command(request)).directory(request.workspace().toFile()).start();
+            process = processBuilder(command).directory(request.workspace().toFile()).start();
         } catch (IOException e) {
             return failed(request, installed, "Não foi possível iniciar o Claude Code: " + e.getMessage());
         }
@@ -100,12 +115,15 @@ public final class ClaudeCodeAgent implements AgentPort {
      * <p>Cada item de {@code tools} é uma regra de permissão do Claude Code, como {@code Edit} ou
      * {@code Bash(./gradlew test:*)}. O nome antes do parêntese libera a ferramenta, e a regra inteira
      * libera o uso sem perguntar. O que não estiver nas regras é recusado.
+     *
+     * <p>A tarefa vem por último, depois de {@code --}: um texto que começa com {@code -} seria lido como
+     * opção e poderia mudar as permissões do agente.
      */
-    List<String> command(Request request) {
+    List<String> command(Request request, @Nullable CheckHooks hooks) {
         List<String> rules = request.tools().stream().filter(rule -> !NEVER.contains(toolName(rule))).toList();
         List<String> tools = rules.stream().map(ClaudeCodeAgent::toolName).distinct().toList();
         List<String> command = new ArrayList<>(List.of(settings.executable(),
-                "--print", request.task(),
+                "--print",
                 "--output-format", "stream-json", "--verbose",
                 "--model", request.model(),
                 "--append-system-prompt", request.instructions(),
@@ -115,8 +133,30 @@ public final class ClaudeCodeAgent implements AgentPort {
                 "--permission-mode", "dontAsk",
                 "--no-session-persistence",
                 "--strict-mcp-config",
-                "--disable-slash-commands"));
+                "--disable-slash-commands",
+                "--restricted",
+                "--settings", JSON.writeValueAsString(settings(request, hooks)),
+                "--", request.task()));
         return command;
+    }
+
+    /**
+     * Configuração desta execução. {@code //} no começo de uma regra é um caminho absoluto: sem ele, a
+     * regra valeria a partir de outra pasta. {@code Edit} cobre todas as ferramentas que alteram arquivos.
+     */
+    private static Map<String, Object> settings(Request request, @Nullable CheckHooks hooks) {
+        String workspace = request.workspace().toAbsolutePath().normalize().toString();
+        List<String> denied = request.protectedPaths().patterns().stream()
+                .map(pattern -> "Edit(/" + workspace + "/" + pattern + ")").toList();
+        Map<String, Object> settings = new LinkedHashMap<>();
+        settings.put("permissions", Map.of(
+                "blockReadsOutsideWorkingDirectories", true,
+                "blockWritesOutsideWorkingDirectories", true,
+                "deny", denied));
+        if (hooks != null) {
+            settings.put("hooks", hooks.settings());
+        }
+        return settings;
     }
 
     private static String toolName(String rule) {
@@ -242,7 +282,9 @@ public final class ClaudeCodeAgent implements AgentPort {
                 }
             }
             String prefix = workspace.toAbsolutePath().normalize() + "/";
-            if (target.startsWith(prefix)) {
+            if ((target + "/").equals(prefix)) {
+                target = ".";
+            } else if (target.startsWith(prefix)) {
                 target = target.substring(prefix.length());
             }
             String line = target.isEmpty() ? tool : tool + " " + target.replace('\n', ' ');

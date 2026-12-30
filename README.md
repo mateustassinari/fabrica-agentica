@@ -4,7 +4,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados e o estado salvo em SQLite. Ainda não chama um modelo.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite e um agente sozinho que implementa uma spec com verificação automática. Ainda sem os papéis separados.
 
 ## A pergunta
 
@@ -80,6 +80,17 @@ java -jar build/libs/fabrica-agentica.jar try --revision r1-start --directory ta
 ```
 
 A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens, custo, diff e a conversa do agente), em `~/.fabrica/trials`. Com `--export <pasta>`, uma cópia do registro sem dados pessoais é gravada para publicar.
+
+### Um agente sozinho, com verificação automática
+
+`fabrica solo` entrega uma spec a um agente e só o deixa terminar com os testes verdes ([ADR 10](docs/adr/0010-agente-sozinho.md)). O projeto é compilado a cada arquivo Java alterado; quando ele tenta terminar, os testes rápidos rodam e, se falharem, ele volta com o erro, até 3 vezes. É o lado do experimento sem papéis separados.
+
+```bash
+java -jar build/libs/fabrica-agentica.jar solo --target config/targets/parcel-tracking.properties \
+  --revision r1-start --spec minha-spec.md
+```
+
+O arquivo em [`config/targets`](config/targets) diz, para cada alvo, o que compilar, o que testar, quais comandos o agente pode rodar e quais caminhos não pode alterar. As ferramentas de arquivo do agente só alcançam a cópia do alvo. O código que ele escreve ainda roda sem isolamento.
 
 ## Documentação
 
