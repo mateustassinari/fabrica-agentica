@@ -57,7 +57,7 @@ public interface AgentPort {
     /**
      * Verificações que rodam sem o agente pedir. Quando uma falha, ele recebe o erro e continua.
      *
-     * @param afterEdit comando que roda depois de cada arquivo Java alterado
+     * @param afterEdit comando que roda depois de cada arquivo Java alterado; vazio para nenhum
      * @param beforeFinish comando que roda quando o agente tenta terminar
      * @param maxReturns quantas vezes a verificação do fim manda o agente de volta; depois, ele termina assim mesmo
      * @param timeout tempo máximo de cada verificação
@@ -67,7 +67,7 @@ public interface AgentPort {
         public Checks {
             afterEdit = List.copyOf(afterEdit);
             beforeFinish = List.copyOf(beforeFinish);
-            if (afterEdit.isEmpty() || beforeFinish.isEmpty()) {
+            if (beforeFinish.isEmpty()) {
                 throw new IllegalArgumentException("Verificação sem comando");
             }
             if (maxReturns < 0 || timeout.isNegative() || timeout.isZero()) {

@@ -79,6 +79,20 @@ class SoloTaskTest {
         assertThat(run(agent).green()).isFalse();
     }
 
+    /** Sem a compilação a cada arquivo, as instruções não a prometem, e o resto fica igual. */
+    @Test
+    void instructionsFollowTheChecksThatRun() {
+        var onlyAtTheEnd = new AgentPort.Checks(List.of(), List.of("./gradlew", "test"), 3, Duration.ofMinutes(10));
+
+        String complete = SoloTask.instructions(CHECKS);
+        String reduced = SoloTask.instructions(onlyAtTheEnd);
+
+        assertThat(complete).contains("Depois de cada arquivo Java alterado");
+        assertThat(reduced).doesNotContain("Depois de cada arquivo", "erros no meio do caminho")
+                .contains("Quando você terminar, os testes rápidos rodam sozinhos");
+        assertThat(complete.lines().count() - reduced.lines().count()).isEqualTo(2);
+    }
+
     @Test
     void emptySpecIsRefused() {
         assertThatIllegalArgumentException().isThrownBy(() -> request(" \n"));

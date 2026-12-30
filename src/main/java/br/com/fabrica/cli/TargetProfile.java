@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * código, porque a Fábrica não conhece nenhum alvo (constituição, F11).
  *
  * @param directory pasta do alvo dentro do repositório; {@code null} para o repositório inteiro
- * @param afterEdit comando que roda depois de cada arquivo Java alterado
+ * @param afterEdit comando que roda depois de cada arquivo Java alterado; vazio se o alvo não tiver
  * @param beforeFinish comando que roda quando o agente tenta terminar
  * @param commands comandos que o agente pode rodar por conta própria
  * @param verify build completo, que o Verificador roda em uma cópia limpa
@@ -34,7 +34,7 @@ record TargetProfile(@Nullable WorkspacePath directory, ProtectedPaths protected
         Path protectedPaths = file.toAbsolutePath().resolveSibling(required(properties, "protected-paths", file));
         return new TargetProfile(directory.isEmpty() ? null : new WorkspacePath(directory),
                 ProtectedPaths.parse(Files.readString(protectedPaths)),
-                words(required(properties, "after-edit", file)),
+                properties.getProperty("after-edit", "").isBlank() ? List.of() : words(required(properties, "after-edit", file)),
                 words(required(properties, "before-finish", file)),
                 items(required(properties, "commands", file)),
                 words(required(properties, "verify", file)),

@@ -166,7 +166,7 @@ public class Round {
     private String id(Request request, String commit) {
         SoloTask.Request work = request.work();
         List<String> parts = new ArrayList<>(List.of(request.task(), commit, String.valueOf(work.source().directory()),
-                work.spec(), SoloTask.INSTRUCTIONS, work.commands().toString(), work.checks().toString(),
+                work.spec(), SoloTask.instructions(work.checks()), work.commands().toString(), work.checks().toString(),
                 work.protectedPaths().toString(), work.model(), work.timeout().toString(), request.tests().toString(),
                 request.build().toString(), request.buildTimeout().toString(), request.hidden().command().toString(),
                 String.valueOf(request.hidden().cases()), agent.setup()));
