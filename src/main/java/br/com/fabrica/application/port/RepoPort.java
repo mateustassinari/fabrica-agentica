@@ -52,6 +52,12 @@ public interface RepoPort {
      */
     void apply(Path workspace, String patch, Collection<WorkspacePath> except);
 
+    /** O commit exato para onde a revisão aponta agora. Uma tag ou branch pode mudar de lugar depois. */
+    String commit(Source source);
+
+    /** Copia os arquivos de uma pasta por cima de uma cópia, mantendo os caminhos. */
+    void addFiles(Path workspace, Path folder);
+
     /** Apaga uma cópia feita por {@link #checkout}. Outra pasta é recusada. */
     void discard(Path workspace);
 

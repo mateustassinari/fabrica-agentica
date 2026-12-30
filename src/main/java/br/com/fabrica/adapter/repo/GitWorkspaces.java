@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -41,10 +42,7 @@ public final class GitWorkspaces implements RepoPort {
 
     @Override
     public Path checkout(Source source) {
-        Path repository = Path.of(source.repository()).toAbsolutePath().normalize();
-        if (!Files.isDirectory(repository)) {
-            throw new IllegalArgumentException("Repositório não encontrado: " + repository);
-        }
+        Path repository = repository(source);
         String gitDir = GitCommand.run(repository, List.of("rev-parse", "--absolute-git-dir")).strip();
         String commit = resolve(repository, source.revision());
         String tree = commit + (source.directory() == null ? "^{tree}" : ":" + source.directory().value());
@@ -82,6 +80,33 @@ public final class GitWorkspaces implements RepoPort {
             return workspace;
         } catch (IOException e) {
             throw new UncheckedIOException("Não foi possível criar a pasta de trabalho", e);
+        }
+    }
+
+    private static Path repository(Source source) {
+        Path repository = Path.of(source.repository()).toAbsolutePath().normalize();
+        if (!Files.isDirectory(repository)) {
+            throw new IllegalArgumentException("Repositório não encontrado: " + repository);
+        }
+        return repository;
+    }
+
+    @Override
+    public String commit(Source source) {
+        return resolve(repository(source), source.revision());
+    }
+
+    @Override
+    public void addFiles(Path workspace, Path folder) {
+        requireCheckout(workspace);
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Path target = workspace.resolve(folder.relativize(file).toString());
+                Files.createDirectories(target.getParent());
+                Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Não foi possível copiar " + folder, e);
         }
     }
 

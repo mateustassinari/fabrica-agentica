@@ -19,6 +19,14 @@ public interface AgentPort {
     Result work(Request request);
 
     /**
+     * O que, na configuração do próprio agente, pode mudar o resultado: a versão do programa e as
+     * verificações que ele roda. Duas execuções só se comparam com o mesmo valor.
+     */
+    default String setup() {
+        return "";
+    }
+
+    /**
      * O que um papel pede ao agente.
      *
      * @param instructions regras do papel, escritas pela fábrica

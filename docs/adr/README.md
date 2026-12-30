@@ -15,3 +15,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 9 | [Revisor de segurança obrigatório, além da análise automática](0009-revisor-de-seguranca.md) | Aceita | 21/12/2026 |
 | 10 | [O agente sozinho trabalha com verificação automática, sem papel de correção](0010-agente-sozinho.md) | Aceita | 30/12/2026 |
 | 11 | [O Verificador confere em uma cópia limpa e tem três respostas](0011-verificador.md) | Aceita | 30/12/2026 |
+| 12 | [Uma tentativa só acerta se todos os testes escondidos passarem](0012-rodada-e-testes-escondidos.md) | Aceita | 30/12/2026 |

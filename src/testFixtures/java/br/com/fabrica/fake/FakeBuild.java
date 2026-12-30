@@ -20,7 +20,12 @@ public final class FakeBuild implements BuildPort {
     private final List<Map<String, String>> builtFiles = new ArrayList<>();
 
     public FakeBuild then(BuildOutcome outcome, String... problems) {
-        results.add(new BuildRun(outcome, new Tests(10, 0, 0), List.of(problems), Duration.ofSeconds(5), "saída"));
+        return thenTests(outcome, 10, 0, problems);
+    }
+
+    /** O mesmo, dizendo quantos testes rodaram e quantos falharam. */
+    public FakeBuild thenTests(BuildOutcome outcome, int total, int failed, String... problems) {
+        results.add(new BuildRun(outcome, new Tests(total, failed, 0), List.of(problems), Duration.ofSeconds(5), "saída"));
         return this;
     }
 

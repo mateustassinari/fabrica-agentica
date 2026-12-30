@@ -1,6 +1,8 @@
 package br.com.fabrica;
 
 import br.com.fabrica.cli.FabricaCommand;
+import br.com.fabrica.cli.RoundCommand;
+import br.com.fabrica.cli.ScoreCommand;
 import br.com.fabrica.cli.SoloCommand;
 import br.com.fabrica.cli.SpringCommandFactory;
 import br.com.fabrica.cli.TryCommand;
@@ -23,15 +25,19 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private final TryCommand tryCommand;
     private final SoloCommand soloCommand;
     private final VerifyCommand verifyCommand;
+    private final RoundCommand roundCommand;
+    private final ScoreCommand scoreCommand;
     private int exitCode;
 
     public FabricaApplication(FabricaCommand command, SpringCommandFactory factory, TryCommand tryCommand,
-            SoloCommand soloCommand, VerifyCommand verifyCommand) {
+            SoloCommand soloCommand, VerifyCommand verifyCommand, RoundCommand roundCommand, ScoreCommand scoreCommand) {
         this.command = command;
         this.factory = factory;
         this.tryCommand = tryCommand;
         this.soloCommand = soloCommand;
         this.verifyCommand = verifyCommand;
+        this.roundCommand = roundCommand;
+        this.scoreCommand = scoreCommand;
     }
 
     public static void main(String[] args) {
@@ -41,7 +47,7 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     @Override
     public void run(String... args) {
         exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).addSubcommand(soloCommand)
-                .addSubcommand(verifyCommand).execute(args);
+                .addSubcommand(verifyCommand).addSubcommand(roundCommand).addSubcommand(scoreCommand).execute(args);
     }
 
     @Override
