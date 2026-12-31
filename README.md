@@ -10,7 +10,7 @@ Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num
 
 Em que condições separar o trabalho em vários agentes com papéis distintos supera **um único agente com verificação automática**, e a que custo em tokens, tempo e complexidade?
 
-A Fábrica responde com um experimento: as mesmas tarefas, nos dois jeitos de trabalhar, em dois tipos de repositório (um sistema começando do zero e um sistema que já existe).
+A Fábrica responde com um experimento: as mesmas tarefas, nos dois jeitos de trabalhar, em dois tipos de repositório (um sistema começando do zero e um sistema que já existe). As regras foram escritas antes da primeira rodada e estão em [`docs/experiment/rules.md`](docs/experiment/rules.md).
 
 ## Como uma tarefa anda
 
@@ -129,3 +129,4 @@ As tarefas do experimento ficam fora deste repositório até ele terminar.
 ## Documentação
 
 - [`docs/adr/`](docs/adr/): decisões de arquitetura.
+- [`docs/experiment/rules.md`](docs/experiment/rules.md): regras do experimento.
