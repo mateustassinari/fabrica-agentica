@@ -12,6 +12,8 @@ Em que condições separar o trabalho em vários agentes com papéis distintos s
 
 A Fábrica responde com um experimento: as mesmas tarefas, nos dois jeitos de trabalhar, em dois tipos de repositório (um sistema começando do zero e um sistema que já existe). As regras foram escritas antes da primeira rodada e estão em [`docs/experiment/rules.md`](docs/experiment/rules.md).
 
+**Até agora:** o agente sozinho acertou as 30 tentativas, 5 em cada uma das 6 tarefas. A equipe de agentes ainda não fez a prova. Os números estão em [`docs/experiment/results.md`](docs/experiment/results.md).
+
 ## Como uma tarefa anda
 
 ```
@@ -130,3 +132,4 @@ As tarefas do experimento ficam fora deste repositório até ele terminar.
 
 - [`docs/adr/`](docs/adr/): decisões de arquitetura.
 - [`docs/experiment/rules.md`](docs/experiment/rules.md): regras do experimento.
+- [`docs/experiment/results.md`](docs/experiment/results.md): resultados até agora.
