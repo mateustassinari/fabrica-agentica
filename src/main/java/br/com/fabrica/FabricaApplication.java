@@ -4,6 +4,7 @@ import br.com.fabrica.cli.FabricaCommand;
 import br.com.fabrica.cli.RoundCommand;
 import br.com.fabrica.cli.ScoreCommand;
 import br.com.fabrica.cli.SoloCommand;
+import br.com.fabrica.cli.SpecCommand;
 import br.com.fabrica.cli.SpringCommandFactory;
 import br.com.fabrica.cli.TryCommand;
 import br.com.fabrica.cli.VerifyCommand;
@@ -23,6 +24,7 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private final FabricaCommand command;
     private final SpringCommandFactory factory;
     private final TryCommand tryCommand;
+    private final SpecCommand specCommand;
     private final SoloCommand soloCommand;
     private final VerifyCommand verifyCommand;
     private final RoundCommand roundCommand;
@@ -30,10 +32,12 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private int exitCode;
 
     public FabricaApplication(FabricaCommand command, SpringCommandFactory factory, TryCommand tryCommand,
-            SoloCommand soloCommand, VerifyCommand verifyCommand, RoundCommand roundCommand, ScoreCommand scoreCommand) {
+            SpecCommand specCommand, SoloCommand soloCommand, VerifyCommand verifyCommand, RoundCommand roundCommand,
+            ScoreCommand scoreCommand) {
         this.command = command;
         this.factory = factory;
         this.tryCommand = tryCommand;
+        this.specCommand = specCommand;
         this.soloCommand = soloCommand;
         this.verifyCommand = verifyCommand;
         this.roundCommand = roundCommand;
@@ -46,8 +50,9 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
 
     @Override
     public void run(String... args) {
-        exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).addSubcommand(soloCommand)
-                .addSubcommand(verifyCommand).addSubcommand(roundCommand).addSubcommand(scoreCommand).execute(args);
+        exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).addSubcommand(specCommand)
+                .addSubcommand(soloCommand).addSubcommand(verifyCommand).addSubcommand(roundCommand)
+                .addSubcommand(scoreCommand).execute(args);
     }
 
     @Override

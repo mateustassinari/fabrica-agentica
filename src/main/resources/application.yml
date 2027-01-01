@@ -18,6 +18,9 @@ fabrica:
   rounds:
     # Rodadas (fabrica round): a configuração e a nota de cada tentativa.
     dir: ${FABRICA_ROUNDS_DIR:${user.home}/.fabrica/rounds}
+  specs:
+    # Specs escritas pelo Planner (fabrica spec): o pedido, as respostas e o rascunho.
+    dir: ${FABRICA_SPECS_DIR:${user.home}/.fabrica/specs}
   agent:
     # Claude Code em modo de linha de comando (ADR 8).
     executable: ${FABRICA_CLAUDE:claude}

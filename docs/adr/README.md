@@ -11,9 +11,10 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 5 | [Material do experimento escrito com IA e revisado por uma pessoa](0005-autoria-do-material-do-experimento.md) | Aceita | 16/12/2026 |
 | 6 | [Quando a execução volta, insiste ou para](0006-quando-voltar-insistir-ou-parar.md) | Aceita | 16/12/2026 |
 | 7 | [Estado atual e histórico em SQLite, gravados juntos](0007-estado-em-sqlite.md) | Aceita | 17/12/2026 |
-| 8 | [A IA trabalha pelo Claude Code, com uma porta separada para texto](0008-ia-pelo-claude-code.md) | Aceita | 21/12/2026 |
+| 8 | [A IA trabalha pelo Claude Code, com uma porta separada para texto](0008-ia-pelo-claude-code.md) | Aceita; porta do rascunho da spec alterada pelo ADR 14 | 21/12/2026 |
 | 9 | [Revisor de segurança obrigatório, além da análise automática](0009-revisor-de-seguranca.md) | Aceita | 21/12/2026 |
 | 10 | [O agente sozinho trabalha com verificação automática, sem papel de correção](0010-agente-sozinho.md) | Aceita; compilação a cada arquivo substituída pelo ADR 13 | 30/12/2026 |
 | 11 | [O Verificador confere em uma cópia limpa e tem três respostas](0011-verificador.md) | Aceita | 30/12/2026 |
 | 12 | [Uma tentativa só acerta se todos os testes escondidos passarem](0012-rodada-e-testes-escondidos.md) | Aceita | 30/12/2026 |
 | 13 | [O projeto é compilado quando o agente termina, e não a cada arquivo](0013-compilar-so-no-fim.md) | Aceita | 30/12/2026 |
+| 14 | [O Planner lê o projeto, pergunta uma vez e mostra de onde veio cada regra](0014-planner-pergunta-antes-da-spec.md) | Aceita | 1/1/2027 |
