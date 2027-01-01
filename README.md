@@ -4,7 +4,7 @@
 
 Um orquestrador que recebe uma tarefa de desenvolvimento já especificada e, num ciclo com verificação automática, entrega um pull request pronto para revisão humana. Os papéis são separados em agentes (Planner, Tester, Builder, Fixer), conduzidos por uma máquina de estados em código, dentro de um sandbox e com aprovação humana nos pontos de decisão.
 
-> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite, um agente sozinho que implementa uma spec com verificação automática, o Verificador e a rodada com testes escondidos. Ainda sem os papéis separados.
+> **Status:** fundação. Decisões iniciais, linha de comando, portas com fakes, constituição como testes, CI, a base do sistema novo do experimento, as regras da máquina de estados, o estado salvo em SQLite, um agente sozinho que implementa uma spec com verificação automática, o Verificador, a rodada com testes escondidos e o Planner, o primeiro dos papéis separados.
 
 ## A pergunta
 
@@ -82,6 +82,24 @@ java -jar build/libs/fabrica-agentica.jar try --revision r1-start --directory ta
 ```
 
 A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens, custo, diff e a conversa do agente), em `~/.fabrica/trials`. Com `--export <pasta>`, uma cópia do registro sem dados pessoais é gravada para publicar.
+
+### Do pedido à spec
+
+`fabrica spec` transforma um pedido de uma frase no rascunho de uma spec ([ADR 14](docs/adr/0014-planner-pergunta-antes-da-spec.md)). O Planner lê o projeto, faz até 5 perguntas no terminal e escreve as regras. Quem não souber responder aperta Enter, e vale a sugestão.
+
+```bash
+java -jar build/libs/fabrica-agentica.jar spec --target config/targets/parcel-tracking.properties \
+  --revision r1-start "quero cadastrar transportadoras parceiras"
+```
+
+Cada regra diz de onde veio, e o comando lista as suposições para você conferir:
+
+```
+- **R-01** QUANDO uma transportadora é cadastrada com nome e CNPJ válidos, O SISTEMA DEVE gravá-la... *(pedido, resposta 1)*
+- **R-07** SE já existe uma transportadora com o mesmo CNPJ, ENTÃO O SISTEMA DEVE recusar o cadastro... *(suposição 2)*
+```
+
+O Planner só lê: não altera o projeto nem roda comandos. A spec e as respostas ficam em `~/.fabrica/specs`. Depois de conferida, a spec serve para o `fabrica solo`.
 
 ### Um agente sozinho, com verificação automática
 

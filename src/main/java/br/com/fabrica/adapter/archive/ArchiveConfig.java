@@ -20,4 +20,10 @@ class ArchiveConfig {
     FileRoundArchive roundArchive(@Value("${fabrica.rounds.dir}") Path root) {
         return new FileRoundArchive(root);
     }
+
+    @Bean
+    @Lazy
+    FileSpecArchive specArchive(@Value("${fabrica.specs.dir}") Path root) {
+        return new FileSpecArchive(root);
+    }
 }
