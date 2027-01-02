@@ -13,8 +13,12 @@ public sealed interface StepResult {
     record QuestionsReady(int questions, Spent spent) implements StepResult {
     }
 
-    /** A pessoa respondeu a todas as perguntas, nem que seja com "não sei". */
-    record Answered() implements StepResult {
+    /**
+     * A pessoa respondeu a todas as perguntas, nem que seja com "não sei".
+     *
+     * @param mayAskAgain o Planner ainda pode perguntar sobre o que as respostas abriram
+     */
+    record Answered(boolean mayAskAgain) implements StepResult {
         @Override
         public Spent spent() {
             return Spent.NOTHING;

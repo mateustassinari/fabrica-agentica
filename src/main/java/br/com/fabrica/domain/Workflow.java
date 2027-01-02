@@ -20,7 +20,7 @@ import br.com.fabrica.domain.StepResult.TestsWritten;
 import java.time.Instant;
 
 /**
- * Decide o próximo passo de uma execução (ADRs 2, 6 e 15). Recebe onde ela está e como o passo terminou,
+ * Decide o próximo passo de uma execução (ADRs 2, 6, 15 e 16). Recebe onde ela está e como o passo terminou,
  * e devolve a transição. Não chama modelo, não lê arquivo e não olha o relógio: a mesma entrada dá
  * sempre a mesma saída.
  *
@@ -74,9 +74,10 @@ public final class Workflow {
                         ? step.to(RunState.SPECIFYING, progress, "nenhuma pergunta")
                         : step.to(RunState.AWAITING_ANSWERS, progress, ready.questions() + " perguntas prontas");
             }
-            case Answered ignored -> {
+            case Answered answered -> {
                 step.mustBeIn(RunState.AWAITING_ANSWERS);
-                yield step.to(RunState.SPECIFYING, progress, "perguntas respondidas");
+                yield step.to(answered.mayAskAgain() ? RunState.ASKING : RunState.SPECIFYING, progress,
+                        "perguntas respondidas");
             }
             case SpecWritten written -> {
                 step.mustBeIn(RunState.SPECIFYING);

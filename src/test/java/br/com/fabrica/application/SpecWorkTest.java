@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,21 +39,78 @@ class SpecWorkTest {
 
     @Test
     void requestBecomesAnApprovedSpecOneCommandAtATime() {
-        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), "SEM PERGUNTAS")
+                .writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
         RunId id = start(600_000);
 
         assertThat(work().step(id).run().state()).isEqualTo(RunState.AWAITING_ANSWERS);
         work().answer(id, 1, new Answer(QUESTION, ""));
-        assertThat(work().finishAnswers(id).state()).isEqualTo(RunState.SPECIFYING);
+        assertThat(work().finishAnswers(id, true).state()).isEqualTo(RunState.ASKING);
+        assertThat(work().step(id).run().state()).isEqualTo(RunState.SPECIFYING);
         assertThat(work().step(id).run().state()).isEqualTo(RunState.AWAITING_SPEC_APPROVAL);
         Run approved = work().approve(id, "pessoa");
 
         assertThat(approved.state()).isEqualTo(RunState.PLANNING);
         assertThat(approved.progress().specApproved()).isTrue();
-        assertThat(approved.progress().spent().tokens()).isEqualTo(2 * 6_300);
-        assertThat(work().tokensLeft(id)).isEqualTo(600_000 - 2 * 6_300);
+        assertThat(approved.progress().spent().tokens()).isEqualTo(3 * 6_300);
+        assertThat(work().tokensLeft(id)).isEqualTo(600_000 - 3 * 6_300);
         assertThat(work().spec(id).text()).isEqualTo(SpecSamples.SPEC);
         assertThat(work().spec(id).file().resolveSibling("interview.md")).content().contains("não soube responder");
+    }
+
+    /** A resposta trouxe um dado novo: o Planner pergunta dele uma vez, e a numeração continua. */
+    @Test
+    void answersMayOpenAnotherRoundOfQuestions() {
+        var format = new Question("Como é o código?", "4 números");
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION)
+                .writes(Role.PLANNER, Map.of(), "PERGUNTA: Como é o código?\nSUGESTÃO: 4 números");
+        RunId id = start(600_000);
+        work().step(id);
+        work().answer(id, 1, new Answer(QUESTION, "não, e ela tem um código"));
+        work().finishAnswers(id, true);
+
+        assertThat(work().step(id).run().state()).isEqualTo(RunState.AWAITING_ANSWERS);
+        assertThat(agent.requests().getLast().task()).contains("não, e ela tem um código");
+        assertThat(work().interview(id)).extracting("round").containsExactly(1, 2);
+        work().answer(id, 2, new Answer(format, "5 números"));
+        assertThat(work().rounds(id)).isEqualTo(2);
+        assertThat(work().finishAnswers(id, false).state()).isEqualTo(RunState.SPECIFYING);
+    }
+
+    /** A terceira rodada só existe se a pessoa pedir, e aí o Planner pode abrir outro assunto. */
+    @Test
+    void personMayAskForMoreQuestions() {
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION)
+                .writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION);
+        RunId id = start(600_000);
+        for (int round = 1; round <= 3; round++) {
+            work().step(id);
+            work().answer(id, round, new Answer(QUESTION, "resposta " + round));
+            work().finishAnswers(id, true);
+        }
+
+        assertThat(work().interview(id)).extracting("round").containsExactly(1, 2, 3);
+        assertThat(agent.requests().get(1).instructions()).contains("segunda e última");
+        assertThat(agent.requests().get(2).instructions()).contains("pediu que você faça mais");
+        assertThat(agent.requests().get(2).task()).contains("resposta 1", "resposta 2");
+    }
+
+    /** Uma queda depois de guardar as perguntas da segunda rodada: ela é refeita, e a primeira fica. */
+    @Test
+    void secondRoundCanBeDoneAgain() {
+        var state = SqliteState.open(file());
+        var requests = state.specRequests();
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION);
+        RunId id = start(600_000);
+        work().step(id);
+        work().answer(id, 1, new Answer(QUESTION, "pode"));
+        work().finishAnswers(id, true);
+        requests.saveQuestions(id, 2, List.of(new Question("Uma?", "sim"), new Question("Outra?", "sim")));
+
+        work().step(id);
+
+        assertThat(work().interview(id)).hasSize(2).first()
+                .satisfies(item -> assertThat(item.answer()).isEqualTo(new Answer(QUESTION, "pode")));
     }
 
     @Test
@@ -66,7 +124,7 @@ class SpecWorkTest {
         assertThat(work().interview(id)).satisfiesExactly(
                 first -> assertThat(first.answer()).isEqualTo(new Answer(QUESTION, "pode")),
                 second -> assertThat(second.answer()).isNull());
-        assertThatIllegalStateException().isThrownBy(() -> work().finishAnswers(id))
+        assertThatIllegalStateException().isThrownBy(() -> work().finishAnswers(id, true))
                 .withMessageContaining("Qual o tamanho máximo?");
     }
 
@@ -157,11 +215,11 @@ class SpecWorkTest {
 
     @Test
     void rewriteDoesNotStartWithoutTokens() {
-        RunId id = awaitingApproval(2 * 6_300);
+        RunId id = awaitingApproval(3 * 6_300);
 
         assertThat(work().tokensLeft(id)).isZero();
         assertThat(work().reject(id, "outra coisa").state()).isEqualTo(RunState.ABORTED);
-        assertThat(agent.requests()).hasSize(2);
+        assertThat(agent.requests()).hasSize(3);
     }
 
     @Test
@@ -173,11 +231,13 @@ class SpecWorkTest {
     }
 
     private RunId awaitingApproval(long maxTokens) {
-        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), "SEM PERGUNTAS")
+                .writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
         RunId id = start(maxTokens);
         work().step(id);
         work().answer(id, 1, new Answer(QUESTION, ""));
-        work().finishAnswers(id);
+        work().finishAnswers(id, true);
+        work().step(id);
         work().step(id);
         return id;
     }

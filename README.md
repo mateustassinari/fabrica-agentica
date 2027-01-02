@@ -85,7 +85,7 @@ A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens
 
 ### Do pedido à spec
 
-`fabrica spec` transforma um pedido de uma frase em uma spec aprovada por você ([ADR 14](docs/adr/0014-planner-pergunta-antes-da-spec.md)). O Planner lê o projeto, faz até 5 perguntas no terminal e escreve as regras. Quem não souber responder aperta Enter, e vale a sugestão.
+`fabrica spec` transforma um pedido de uma frase em uma spec aprovada por você ([ADR 14](docs/adr/0014-planner-pergunta-antes-da-spec.md)). O Planner lê o projeto, faz até 5 perguntas no terminal e, se as respostas abrirem outra dúvida, mais 3 ([ADR 16](docs/adr/0016-segunda-rodada-de-perguntas.md)). Depois, escreve as regras. Quem não souber responder aperta Enter, e vale a sugestão. Com `/fim`, ele para de perguntar e escreve a spec; com `/mais`, no fim das perguntas, faz outra rodada.
 
 ```bash
 java -jar build/libs/fabrica-agentica.jar spec --target config/targets/parcel-tracking.properties \

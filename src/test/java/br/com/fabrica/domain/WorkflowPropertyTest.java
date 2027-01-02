@@ -230,7 +230,7 @@ class WorkflowPropertyTest {
                 case NEW -> new Prepared(spent);
                 case ASKING -> choice.kind() > 90 ? new StepInterrupted("limite de uso", spent)
                         : new QuestionsReady(choice.content(), spent);
-                case AWAITING_ANSWERS -> new Answered();
+                case AWAITING_ANSWERS -> new Answered(choice.kind() > 80);
                 case SPECIFYING -> choice.kind() > 90 ? new StepInterrupted("limite de uso", spent)
                         : new SpecWritten(ContentHash.of("spec " + choice.content()), spent);
                 case AWAITING_SPEC_APPROVAL -> choice.kind() > 80

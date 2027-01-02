@@ -53,17 +53,21 @@ final class SqliteSpecRequests implements SpecRequests {
     }
 
     @Override
-    public void saveQuestions(RunId id, List<Question> questions) {
+    public void saveQuestions(RunId id, int round, List<Question> questions) {
         transaction.executeWithoutResult(status -> {
-            jdbc.sql("delete from spec_question where run_id = :id").param("id", id.toString()).update();
-            for (int position = 1; position <= questions.size(); position++) {
-                Question question = questions.get(position - 1);
+            jdbc.sql("delete from spec_question where run_id = :id and round >= :round")
+                    .param("id", id.toString()).param("round", round).update();
+            int position = jdbc.sql("select count(*) from spec_question where run_id = :id")
+                    .param("id", id.toString()).query(Integer.class).single();
+            for (Question question : questions) {
+                position++;
                 jdbc.sql("""
-                        insert into spec_question (run_id, position, text, suggestion)
-                        values (:id, :position, :text, :suggestion)
+                        insert into spec_question (run_id, position, round, text, suggestion)
+                        values (:id, :position, :round, :text, :suggestion)
                         """)
                         .param("id", id.toString())
                         .param("position", position)
+                        .param("round", round)
                         .param("text", question.text())
                         .param("suggestion", question.suggestion())
                         .update();
@@ -93,7 +97,7 @@ final class SqliteSpecRequests implements SpecRequests {
                 .query((row, number) -> {
                     var question = new Question(row.getString("text"), row.getString("suggestion"));
                     String answer = row.getString("answer");
-                    return new Item(question, answer == null ? null : new Answer(question, answer));
+                    return new Item(row.getInt("round"), question, answer == null ? null : new Answer(question, answer));
                 }).list();
     }
 

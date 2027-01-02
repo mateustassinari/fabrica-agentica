@@ -85,13 +85,19 @@ class SpecDraftTest {
                 .containsExactly("R-03 não termina com a origem, como *(pedido)*");
     }
 
-    /** O que a pessoa não respondeu não pode aparecer como decisão dela, nem o contrário. */
+    /** O que a pessoa não respondeu não pode aparecer como decisão dela. */
     @Test
     void assumptionIsNeverShownAsAnAnswer() {
         assertThat(problems("*(suposição 2)*", "*(resposta 2)*"))
-                .contains("A origem \"resposta 2\" deveria ser \"suposição 2\"");
-        assertThat(problems("resposta 1", "suposição 1"))
-                .contains("A origem \"suposição 1\" deveria ser \"resposta 1\"");
+                .containsExactly("A origem \"resposta 2\" deveria ser \"suposição 2\": a pessoa não soube responder",
+                        "Nada na spec cita \"suposição 2\": a pergunta 2 ficou de fora");
+    }
+
+    /** "Maiúsculas não importam; acentos, não sei": uma parte é resposta, e a outra, suposição. */
+    @Test
+    void halfAnsweredQuestionMayHaveBothOrigins() {
+        assertThat(problems("*(projeto)*", "*(suposição 1)*")).isEmpty();
+        assertThat(problems("pedido, resposta 1", "pedido, suposição 1")).isEmpty();
     }
 
     @Test

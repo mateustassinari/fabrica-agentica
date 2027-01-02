@@ -43,7 +43,8 @@ public enum RunState {
             case NEW -> EnumSet.of(ASKING, ABORTED, FAILED);
             // Ficar no mesmo estado: o passo foi interrompido e pode ser refeito, sem perder o que foi gasto.
             case ASKING -> EnumSet.of(ASKING, AWAITING_ANSWERS, SPECIFYING, ABORTED, FAILED, VIOLATION);
-            case AWAITING_ANSWERS -> EnumSet.of(SPECIFYING, ABORTED);
+            // De volta a ASKING quando as respostas podem ter aberto outra dúvida (ADR 16).
+            case AWAITING_ANSWERS -> EnumSet.of(ASKING, SPECIFYING, ABORTED);
             case SPECIFYING -> EnumSet.of(SPECIFYING, AWAITING_SPEC_APPROVAL, ABORTED, FAILED, VIOLATION);
             // Ficar no mesmo estado: a pessoa editou a spec, e a versão a aprovar é outra.
             case AWAITING_SPEC_APPROVAL -> EnumSet.of(AWAITING_SPEC_APPROVAL, PLANNING, SPECIFYING, ABORTED);

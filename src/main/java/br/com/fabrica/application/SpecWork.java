@@ -33,6 +33,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -49,6 +50,9 @@ public class SpecWork {
 
     /** Tempo de trabalho do agente, somado. A espera pela pessoa não conta. */
     static final Duration MAX_TIME = Duration.ofHours(1);
+
+    /** Rodadas de perguntas que a Fábrica faz sem a pessoa pedir (ADR 16). */
+    public static final int AUTOMATIC_ROUNDS = 2;
 
     private final StatePort state;
     private final SpecRequests requests;
@@ -115,12 +119,19 @@ public class SpecWork {
     }
 
     private Step ask(Run run) {
-        Planner.Stage<List<Question>> stage = planner.ask(request(run));
+        List<SpecRequests.Item> items = requests.interview(run.id());
+        int last = lastRound(items);
+        // Com a última rodada toda respondida, esta é a próxima. Senão, ela parou no meio e é refeita.
+        int round = items.stream().allMatch(item -> item.answer() != null) ? last + 1 : last;
+        List<Answer> answers = items.stream().filter(item -> item.round() < round).map(SpecRequests.Item::answer)
+                .filter(Objects::nonNull).toList();
+        Planner.Stage<List<Question>> stage = round == 1 ? planner.ask(request(run))
+                : planner.askAgain(request(run), answers, round > AUTOMATIC_ROUNDS);
         List<Question> questions = stage.value();
         if (!stage.succeeded() || questions == null) {
             return failed(run, stage, List.of());
         }
-        requests.saveQuestions(run.id(), questions);
+        requests.saveQuestions(run.id(), round, questions);
         return done(advance(run, new QuestionsReady(questions.size(), spent(stage))), stage);
     }
 
@@ -161,10 +172,23 @@ public class SpecWork {
         requests.saveAnswer(id, number, answer);
     }
 
-    /** Todas as perguntas têm resposta: o Planner já pode escrever a spec. */
-    public Run finishAnswers(RunId id) {
+    /** Quantas rodadas de perguntas já foram feitas. */
+    public int rounds(RunId id) {
+        return lastRound(requests.interview(id));
+    }
+
+    private static int lastRound(List<SpecRequests.Item> items) {
+        return items.stream().mapToInt(SpecRequests.Item::round).max().orElse(0);
+    }
+
+    /**
+     * Todas as perguntas têm resposta.
+     *
+     * @param askMore o Planner vê se ainda há o que perguntar; senão, escreve a spec
+     */
+    public Run finishAnswers(RunId id, boolean askMore) {
         answers(id);
-        return advance(find(id), new Answered());
+        return advance(find(id), new Answered(askMore));
     }
 
     /** A spec como está agora no arquivo, com o que a pessoa editou. */
