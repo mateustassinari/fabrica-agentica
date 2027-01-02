@@ -3,17 +3,22 @@ package br.com.fabrica.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.com.fabrica.domain.StepResult.Answered;
 import br.com.fabrica.domain.StepResult.Approved;
 import br.com.fabrica.domain.StepResult.CodeWritten;
 import br.com.fabrica.domain.StepResult.Green;
 import br.com.fabrica.domain.StepResult.InfrastructureFailed;
 import br.com.fabrica.domain.StepResult.Planned;
 import br.com.fabrica.domain.StepResult.Prepared;
+import br.com.fabrica.domain.StepResult.QuestionsReady;
 import br.com.fabrica.domain.StepResult.Red;
 import br.com.fabrica.domain.StepResult.Rejected;
 import br.com.fabrica.domain.StepResult.Reported;
 import br.com.fabrica.domain.StepResult.Reviewed;
 import br.com.fabrica.domain.StepResult.SecurityViolated;
+import br.com.fabrica.domain.StepResult.SpecEdited;
+import br.com.fabrica.domain.StepResult.SpecWritten;
+import br.com.fabrica.domain.StepResult.StepInterrupted;
 import br.com.fabrica.domain.StepResult.TestsWritten;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,39 +47,40 @@ class WorkflowTest {
     void happyPathVisitsEveryStageInOrder() {
         var run = Run.start(RunId.random(), "tarefa", T0).run();
         var visited = new ArrayList<RunState>();
-        for (StepResult result : List.of(new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL), approve(Gate.SPEC, SPEC),
+        for (StepResult result : List.of(new Prepared(SMALL), new QuestionsReady(2, SMALL), new Answered(),
+                new SpecWritten(SPEC, SMALL), approve(Gate.SPEC, SPEC), new Planned(PLAN, SMALL),
                 approve(Gate.PLAN, PLAN), new TestsWritten(SMALL), code(1), green(1), new Reviewed(SMALL),
                 new Reported(artifact(1), SMALL))) {
             run = workflow.advance(run, result, T0).run();
             visited.add(run.state());
         }
 
-        assertThat(visited).containsExactly(RunState.PLANNING, RunState.AWAITING_SPEC_APPROVAL,
-                RunState.AWAITING_PLAN_APPROVAL, RunState.TESTGEN, RunState.BUILDING, RunState.VERIFYING,
+        assertThat(visited).containsExactly(RunState.ASKING, RunState.AWAITING_ANSWERS, RunState.SPECIFYING,
+                RunState.AWAITING_SPEC_APPROVAL, RunState.PLANNING, RunState.AWAITING_PLAN_APPROVAL, RunState.TESTGEN, RunState.BUILDING, RunState.VERIFYING,
                 RunState.REVIEWING, RunState.REPORTING, RunState.DONE);
-        assertThat(run.progress().spent()).isEqualTo(new Spent(70, Duration.ofMinutes(7)));
+        assertThat(run.progress().spent()).isEqualTo(new Spent(90, Duration.ofMinutes(9)));
     }
 
     // Recusa
 
     @Test
-    void rejectedSpecGoesBackToPlanningWithTheComment() {
-        var run = after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL));
+    void rejectedSpecGoesBackToThePlannerWithTheComment() {
+        var run = awaitingSpecApproval();
 
         var transition = workflow.advance(run, new Rejected("falta o caso de código inválido"), T0);
 
-        assertThat(transition.run().state()).isEqualTo(RunState.PLANNING);
+        assertThat(transition.run().state()).isEqualTo(RunState.SPECIFYING);
         assertThat(transition.event().reason()).contains("falta o caso de código inválido");
     }
 
     @Test
     void rejectedPlanKeepsTheSpecApprovedWhileItDoesNotChange() {
-        var rejected = after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL), approve(Gate.SPEC, SPEC),
+        var rejected = after(workflow, awaitingSpecApproval(), approve(Gate.SPEC, SPEC), new Planned(PLAN, SMALL),
                 new Rejected("plano grande demais"));
         var otherPlan = ContentHash.of("plano menor");
 
-        var sameSpec = workflow.advance(rejected, new Planned(SPEC, otherPlan, SMALL), T0).run();
-        var changedSpec = workflow.advance(rejected, new Planned(ContentHash.of("spec 2"), otherPlan, SMALL), T0).run();
+        var sameSpec = workflow.advance(rejected, new Planned(otherPlan, SMALL), T0).run();
+        var changedSpec = workflow.advance(rejected, new SpecEdited(ContentHash.of("spec 2")), T0).run();
 
         assertThat(sameSpec.state()).isEqualTo(RunState.AWAITING_PLAN_APPROVAL);
         assertThat(changedSpec.state()).isEqualTo(RunState.AWAITING_SPEC_APPROVAL);
@@ -82,30 +88,61 @@ class WorkflowTest {
 
     @Test
     void rejectedSpecNeedsApprovalAgainEvenWithTheSameContent() {
-        var run = after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL), new Rejected("não"),
-                new Planned(SPEC, PLAN, SMALL));
+        var run = after(workflow, awaitingSpecApproval(), new Rejected("não"), new SpecWritten(SPEC, SMALL));
 
         assertThat(run.state()).isEqualTo(RunState.AWAITING_SPEC_APPROVAL);
+        assertThat(run.progress().specApproved()).isFalse();
     }
 
     @Test
     void rejectionDiscardsAnEarlierApproval() {
-        var backToTheApprovedSpec = after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL),
-                approve(Gate.SPEC, SPEC), new Rejected("plano ruim"),
-                new Planned(ContentHash.of("spec 2"), PLAN, SMALL), new Rejected("spec 2 ruim"),
-                new Planned(SPEC, PLAN, SMALL));
+        var backToTheApprovedSpec = after(workflow, awaitingSpecApproval(), approve(Gate.SPEC, SPEC),
+                new Planned(PLAN, SMALL), new Rejected("plano ruim"), new SpecEdited(ContentHash.of("spec 2")),
+                new Rejected("spec 2 ruim"), new SpecWritten(SPEC, SMALL));
 
         assertThat(backToTheApprovedSpec.state()).isEqualTo(RunState.AWAITING_SPEC_APPROVAL);
+        assertThat(backToTheApprovedSpec.progress().specApproved()).isFalse();
     }
 
     @Test
     void approvalOfAnotherVersionIsRefused() {
-        var run = after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL));
+        var run = awaitingSpecApproval();
 
         assertThatThrownBy(() -> workflow.advance(run, approve(Gate.SPEC, ContentHash.of("outra")), T0))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> workflow.advance(run, approve(Gate.PLAN, PLAN), T0))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    // Perguntas e edição da spec (ADR 15)
+
+    @Test
+    void withoutQuestionsNobodyWaitsForAnswers() {
+        assertThat(after(workflow, new Prepared(SMALL), new QuestionsReady(0, SMALL)).state())
+                .isEqualTo(RunState.SPECIFYING);
+    }
+
+    /** A pessoa edita e aprova: o que vale é o texto novo, e nada da versão anterior. */
+    @Test
+    void editedSpecIsTheOneToApprove() {
+        var edited = ContentHash.of("spec editada");
+        var run = after(workflow, awaitingSpecApproval(), new SpecEdited(edited));
+
+        assertThat(run.state()).isEqualTo(RunState.AWAITING_SPEC_APPROVAL);
+        assertThatThrownBy(() -> workflow.advance(run, approve(Gate.SPEC, SPEC), T0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(after(workflow, run, approve(Gate.SPEC, edited)).state()).isEqualTo(RunState.PLANNING);
+    }
+
+    /** O passo é refeito, e o que ele gastou continua na conta. */
+    @Test
+    void interruptedStepStaysWhereItWasAndStillCosts() {
+        var run = after(workflow, new Prepared(SMALL), new StepInterrupted("limite de uso", SMALL));
+
+        assertThat(run.state()).isEqualTo(RunState.ASKING);
+        assertThat(run.progress().spent().tokens()).isEqualTo(20);
+        var costly = new StepInterrupted("fora do formato", new Spent(10_000, Duration.ZERO));
+        assertThat(after(workflow, run, costly).state()).isEqualTo(RunState.ABORTED);
     }
 
     // Limite de correções
@@ -225,8 +262,8 @@ class WorkflowTest {
     void infrastructureFailureEndsEveryWorkingState(RunState state) {
         var failure = new InfrastructureFailed("Docker parado", SMALL);
 
-        expect(state, failure, RunState.FAILED, EnumSet.of(RunState.NEW, RunState.PLANNING, RunState.TESTGEN,
-                RunState.BUILDING, RunState.VERIFYING, RunState.FIXING, RunState.REVIEWING, RunState.REPORTING));
+        expect(state, failure, RunState.FAILED, EnumSet.of(RunState.NEW, RunState.ASKING, RunState.SPECIFYING,
+                RunState.PLANNING, RunState.TESTGEN, RunState.BUILDING, RunState.VERIFYING, RunState.FIXING, RunState.REVIEWING, RunState.REPORTING));
     }
 
     @ParameterizedTest
@@ -234,8 +271,8 @@ class WorkflowTest {
     void securityViolationEndsEveryStateWithSandbox(RunState state) {
         var violation = new SecurityViolated("acesso à rede", SMALL);
 
-        expect(state, violation, RunState.VIOLATION, EnumSet.of(RunState.PLANNING, RunState.TESTGEN,
-                RunState.BUILDING, RunState.VERIFYING, RunState.FIXING));
+        expect(state, violation, RunState.VIOLATION, EnumSet.of(RunState.ASKING, RunState.SPECIFYING,
+                RunState.PLANNING, RunState.TESTGEN, RunState.BUILDING, RunState.VERIFYING, RunState.FIXING));
     }
 
     @Test
@@ -249,10 +286,12 @@ class WorkflowTest {
     @ParameterizedTest
     @EnumSource
     void resultOutOfPlaceIsRefused(RunState state) {
-        var progress = Progress.NONE.planned(SPEC, PLAN).approved(approval(Gate.SPEC, SPEC)).built(artifact(1)).green();
+        var progress = Progress.NONE.specified(SPEC).approved(approval(Gate.SPEC, SPEC)).planned(PLAN).built(artifact(1)).green();
         var run = new Run(RunId.random(), "tarefa", state, progress);
 
-        var accepted = Stream.of(new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL), approve(Gate.SPEC, SPEC),
+        var accepted = Stream.of(new Prepared(SMALL), new QuestionsReady(1, SMALL), new Answered(),
+                        new SpecWritten(SPEC, SMALL), new SpecEdited(SPEC), new StepInterrupted("limite", SMALL),
+                        new Planned(PLAN, SMALL), approve(Gate.SPEC, SPEC),
                         approve(Gate.PLAN, PLAN), new Rejected("não"), new TestsWritten(SMALL), code(1), green(1),
                         red(1, ERROR_A), new Reviewed(SMALL), new Reported(artifact(1), SMALL))
                 .filter(result -> isAccepted(run, result))
@@ -261,8 +300,12 @@ class WorkflowTest {
 
         assertThat(accepted).containsExactlyElementsOf(switch (state) {
             case NEW -> List.of("Prepared");
-            case PLANNING -> List.of("Planned");
-            case AWAITING_SPEC_APPROVAL, AWAITING_PLAN_APPROVAL -> List.of("Approved", "Rejected");
+            case ASKING -> List.of("QuestionsReady", "StepInterrupted");
+            case AWAITING_ANSWERS -> List.of("Answered");
+            case SPECIFYING -> List.of("SpecWritten", "StepInterrupted");
+            case AWAITING_SPEC_APPROVAL -> List.of("SpecEdited", "Approved", "Rejected");
+            case PLANNING -> List.of("SpecEdited", "Planned");
+            case AWAITING_PLAN_APPROVAL -> List.of("Approved", "Rejected");
             case TESTGEN -> List.of("TestsWritten");
             case BUILDING, FIXING -> List.of("CodeWritten");
             case VERIFYING -> List.of("Green", "Red");
@@ -290,9 +333,13 @@ class WorkflowTest {
         }
     }
 
+    private Run awaitingSpecApproval() {
+        return after(workflow, new Prepared(SMALL), new QuestionsReady(0, SMALL), new SpecWritten(SPEC, SMALL));
+    }
+
     private static Run building(Workflow workflow) {
-        return after(workflow, new Prepared(SMALL), new Planned(SPEC, PLAN, SMALL), approve(Gate.SPEC, SPEC),
-                approve(Gate.PLAN, PLAN), new TestsWritten(SMALL));
+        return after(workflow, new Prepared(SMALL), new QuestionsReady(0, SMALL), new SpecWritten(SPEC, SMALL),
+                approve(Gate.SPEC, SPEC), new Planned(PLAN, SMALL), approve(Gate.PLAN, PLAN), new TestsWritten(SMALL));
     }
 
     private static Run after(Workflow workflow, StepResult... results) {

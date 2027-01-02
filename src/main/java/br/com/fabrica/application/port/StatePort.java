@@ -20,6 +20,9 @@ public interface StatePort {
 
     Optional<Run> find(RunId id);
 
+    /** Todas as execuções, da mais nova à mais antiga. */
+    List<Run> all();
+
     /** Os eventos da execução, do mais antigo ao mais novo. O histórico só cresce. */
     List<RunEvent> events(RunId id);
 }

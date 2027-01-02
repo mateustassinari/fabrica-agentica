@@ -25,10 +25,10 @@ class RunTest {
     void everyMoveCarriesItsEvent() {
         var run = Run.start(RunId.random(), "tarefa", T0).run();
 
-        var moved = run.moveTo(RunState.PLANNING, "começou", T0);
+        var moved = run.moveTo(RunState.ASKING, "começou", T0);
 
-        assertThat(moved.run().state()).isEqualTo(RunState.PLANNING);
-        assertThat(moved.event()).isEqualTo(new RunEvent(run.id(), RunState.NEW, RunState.PLANNING, "começou", T0));
+        assertThat(moved.run().state()).isEqualTo(RunState.ASKING);
+        assertThat(moved.event()).isEqualTo(new RunEvent(run.id(), RunState.NEW, RunState.ASKING, "começou", T0));
     }
 
     @ParameterizedTest
@@ -43,8 +43,8 @@ class RunTest {
 
     @Test
     void transitionRejectsEventFromAnotherRun() {
-        var run = new Run(RunId.random(), "tarefa", RunState.PLANNING);
-        var foreign = new RunEvent(RunId.random(), RunState.NEW, RunState.PLANNING, "x", T0);
+        var run = new Run(RunId.random(), "tarefa", RunState.ASKING);
+        var foreign = new RunEvent(RunId.random(), RunState.NEW, RunState.ASKING, "x", T0);
 
         assertThatThrownBy(() -> new Transition(run, foreign)).isInstanceOf(IllegalArgumentException.class);
     }

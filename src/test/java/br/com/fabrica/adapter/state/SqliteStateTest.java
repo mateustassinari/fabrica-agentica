@@ -51,7 +51,7 @@ class SqliteStateTest extends StatePortContract {
         state.save(created);
         execute("create trigger broken before insert on run_event begin select raise(abort, 'disco cheio'); end");
 
-        assertThatThrownBy(() -> state.save(created.run().moveTo(RunState.PLANNING, "começou", T0)))
+        assertThatThrownBy(() -> state.save(created.run().moveTo(RunState.ASKING, "começou", T0)))
                 .hasMessageContaining("disco cheio");
 
         assertThat(state.find(created.run().id())).contains(created.run());

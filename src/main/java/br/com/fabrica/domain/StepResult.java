@@ -9,8 +9,39 @@ public sealed interface StepResult {
     record Prepared(Spent spent) implements StepResult {
     }
 
-    /** O Planner escreveu a spec e o plano. */
-    record Planned(ContentHash spec, ContentHash plan, Spent spent) implements StepResult {
+    /** O Planner leu o projeto e guardou as perguntas; pode não haver nenhuma. */
+    record QuestionsReady(int questions, Spent spent) implements StepResult {
+    }
+
+    /** A pessoa respondeu a todas as perguntas, nem que seja com "não sei". */
+    record Answered() implements StepResult {
+        @Override
+        public Spent spent() {
+            return Spent.NOTHING;
+        }
+    }
+
+    /** O Planner escreveu a spec. */
+    record SpecWritten(ContentHash spec, Spent spent) implements StepResult {
+    }
+
+    /** A pessoa mudou o texto da spec. O que valia para a versão anterior deixa de valer. */
+    record SpecEdited(ContentHash spec) implements StepResult {
+        @Override
+        public Spent spent() {
+            return Spent.NOTHING;
+        }
+    }
+
+    /** O Planner escreveu o plano técnico da spec aprovada. */
+    record Planned(ContentHash plan, Spent spent) implements StepResult {
+    }
+
+    /**
+     * O passo não deu certo, mas nada se perdeu, e uma pessoa pode mandar refazê-lo: o limite de uso da
+     * conta acabou, por exemplo. Só existe antes da aprovação da spec, em que há uma pessoa por perto.
+     */
+    record StepInterrupted(String reason, Spent spent) implements StepResult {
     }
 
     /** Uma pessoa aprovou a spec ou o plano. */

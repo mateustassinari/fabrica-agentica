@@ -1,21 +1,26 @@
 package br.com.fabrica.domain;
 
+import br.com.fabrica.domain.StepResult.Answered;
 import br.com.fabrica.domain.StepResult.Approved;
 import br.com.fabrica.domain.StepResult.CodeWritten;
 import br.com.fabrica.domain.StepResult.Green;
 import br.com.fabrica.domain.StepResult.InfrastructureFailed;
 import br.com.fabrica.domain.StepResult.Planned;
 import br.com.fabrica.domain.StepResult.Prepared;
+import br.com.fabrica.domain.StepResult.QuestionsReady;
 import br.com.fabrica.domain.StepResult.Red;
 import br.com.fabrica.domain.StepResult.Rejected;
 import br.com.fabrica.domain.StepResult.Reported;
 import br.com.fabrica.domain.StepResult.Reviewed;
 import br.com.fabrica.domain.StepResult.SecurityViolated;
+import br.com.fabrica.domain.StepResult.SpecEdited;
+import br.com.fabrica.domain.StepResult.SpecWritten;
+import br.com.fabrica.domain.StepResult.StepInterrupted;
 import br.com.fabrica.domain.StepResult.TestsWritten;
 import java.time.Instant;
 
 /**
- * Decide o próximo passo de uma execução (ADRs 2 e 6). Recebe onde ela está e como o passo terminou,
+ * Decide o próximo passo de uma execução (ADRs 2, 6 e 15). Recebe onde ela está e como o passo terminou,
  * e devolve a transição. Não chama modelo, não lê arquivo e não olha o relógio: a mesma entrada dá
  * sempre a mesma saída.
  *
@@ -61,14 +66,37 @@ public final class Workflow {
         return switch (result) {
             case Prepared ignored -> {
                 step.mustBeIn(RunState.NEW);
-                yield step.to(RunState.PLANNING, progress, "pasta de trabalho pronta");
+                yield step.to(RunState.ASKING, progress, "pedido recebido");
+            }
+            case QuestionsReady ready -> {
+                step.mustBeIn(RunState.ASKING);
+                yield ready.questions() == 0
+                        ? step.to(RunState.SPECIFYING, progress, "nenhuma pergunta")
+                        : step.to(RunState.AWAITING_ANSWERS, progress, ready.questions() + " perguntas prontas");
+            }
+            case Answered ignored -> {
+                step.mustBeIn(RunState.AWAITING_ANSWERS);
+                yield step.to(RunState.SPECIFYING, progress, "perguntas respondidas");
+            }
+            case SpecWritten written -> {
+                step.mustBeIn(RunState.SPECIFYING);
+                yield step.to(RunState.AWAITING_SPEC_APPROVAL, progress.specified(written.spec()), "spec escrita");
+            }
+            case SpecEdited edited -> {
+                step.mustBeIn(RunState.AWAITING_SPEC_APPROVAL, RunState.PLANNING);
+                yield step.to(RunState.AWAITING_SPEC_APPROVAL, progress.specified(edited.spec()),
+                        "spec alterada pela pessoa");
+            }
+            case StepInterrupted interrupted -> {
+                step.mustBeIn(RunState.ASKING, RunState.SPECIFYING);
+                yield step.to(step.run.state(), progress, "interrompido: " + interrupted.reason());
             }
             case Planned planned -> {
                 step.mustBeIn(RunState.PLANNING);
-                var next = progress.planned(planned.spec(), planned.plan());
-                yield next.specApproved()
-                        ? step.to(RunState.AWAITING_PLAN_APPROVAL, next, "plano refeito, com a spec já aprovada")
-                        : step.to(RunState.AWAITING_SPEC_APPROVAL, next, "spec e plano prontos");
+                if (!progress.specApproved()) {
+                    throw new IllegalStateException("O plano não pode seguir sem a spec aprovada");
+                }
+                yield step.to(RunState.AWAITING_PLAN_APPROVAL, progress.planned(planned.plan()), "plano pronto");
             }
             case Approved approved -> approve(step, approved.approval());
             case Rejected rejected -> reject(step, rejected.comment());
@@ -119,7 +147,7 @@ public final class Workflow {
             throw new IllegalArgumentException("A aprovação é de outra versão do conteúdo (F8)");
         }
         if (approval.gate() == Gate.SPEC) {
-            return step.to(RunState.AWAITING_PLAN_APPROVAL, next, "spec aprovada por " + approval.approver());
+            return step.to(RunState.PLANNING, next, "spec aprovada por " + approval.approver());
         }
         if (!next.specApproved()) {
             throw new IllegalStateException("O plano não pode seguir sem a spec aprovada");
@@ -131,7 +159,7 @@ public final class Workflow {
     private static Transition reject(Step step, String comment) {
         step.mustBeIn(RunState.AWAITING_SPEC_APPROVAL, RunState.AWAITING_PLAN_APPROVAL);
         return step.run.state() == RunState.AWAITING_SPEC_APPROVAL
-                ? step.to(RunState.PLANNING, step.progress.specRejected(), "spec recusada: " + comment)
+                ? step.to(RunState.SPECIFYING, step.progress.specRejected(), "spec recusada: " + comment)
                 : step.to(RunState.PLANNING, step.progress, "plano recusado: " + comment);
     }
 

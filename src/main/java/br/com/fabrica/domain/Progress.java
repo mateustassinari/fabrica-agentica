@@ -52,9 +52,14 @@ public record Progress(
         return new Progress(spec, plan, specApproval, planApproval, artifact, verified, fixes, errors, spent.plus(more));
     }
 
-    /** Planejamento novo. A aprovação da spec fica guardada, mas só vale se o conteúdo for o mesmo. */
-    Progress planned(ContentHash newSpec, ContentHash newPlan) {
-        return new Progress(newSpec, newPlan, specApproval, null, artifact, verified, fixes, errors, spent);
+    /** Spec nova, escrita pelo Planner ou editada pela pessoa: aprovações e plano da anterior não valem mais. */
+    Progress specified(ContentHash newSpec) {
+        return new Progress(newSpec, null, null, null, artifact, verified, fixes, errors, spent);
+    }
+
+    /** Plano novo, para a mesma spec. */
+    Progress planned(ContentHash newPlan) {
+        return new Progress(spec, newPlan, specApproval, null, artifact, verified, fixes, errors, spent);
     }
 
     Progress approved(Approval approval) {

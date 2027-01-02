@@ -10,7 +10,9 @@ import br.com.fabrica.domain.Spent;
 import br.com.fabrica.domain.StepResult.Approved;
 import br.com.fabrica.domain.StepResult.Planned;
 import br.com.fabrica.domain.StepResult.Prepared;
+import br.com.fabrica.domain.StepResult.QuestionsReady;
 import br.com.fabrica.domain.StepResult.Rejected;
+import br.com.fabrica.domain.StepResult.SpecWritten;
 import br.com.fabrica.domain.Workflow;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -46,7 +48,9 @@ final class EndlessRun {
             var spec = ContentHash.of("spec");
             var result = switch (run.state()) {
                 case NEW -> new Prepared(SPENT);
-                case PLANNING -> new Planned(spec, ContentHash.of("plano " + step), SPENT);
+                case ASKING -> new QuestionsReady(0, SPENT);
+                case SPECIFYING -> new SpecWritten(spec, SPENT);
+                case PLANNING -> new Planned(ContentHash.of("plano " + step), SPENT);
                 case AWAITING_SPEC_APPROVAL -> new Approved(new Approval(Gate.SPEC, spec, "pessoa", T0));
                 default -> new Rejected("de novo");
             };

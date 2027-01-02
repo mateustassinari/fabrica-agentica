@@ -39,7 +39,7 @@ class SpecDraftTest {
 
     @Test
     void validSpecHasTheRulesAndTheirOrigins() {
-        var reading = SpecDraft.read(SPEC, ANSWERS);
+        var reading = SpecDraft.read(SPEC, ANSWERS, false);
 
         assertThat(reading.problems()).isEmpty();
         SpecDraft draft = reading.value();
@@ -56,13 +56,13 @@ class SpecDraftTest {
     void assumptionOutsideTheRulesIsFound() {
         String spec = SPEC.replace("Apagar categorias.", "- Apagar categorias. *(suposição)*\n- Ordenar. *(pedido)*");
 
-        assertThat(SpecDraft.read(spec, ANSWERS).value().otherAssumptions())
+        assertThat(SpecDraft.read(spec, ANSWERS, false).value().otherAssumptions())
                 .containsExactly("- Apagar categorias. *(suposição)*");
     }
 
     @Test
     void openingSentenceAndCodeFenceAreRemoved() {
-        var reading = SpecDraft.read("Segue a spec:\n\n```markdown\n" + SPEC + "```\nAlgo mais?", ANSWERS);
+        var reading = SpecDraft.read("Segue a spec:\n\n```markdown\n" + SPEC + "```\nAlgo mais?", ANSWERS, false);
 
         assertThat(reading.problems()).isEmpty();
         assertThat(reading.value().text()).isEqualTo(SPEC);
@@ -71,7 +71,7 @@ class SpecDraftTest {
     @ParameterizedTest
     @ValueSource(strings = {"Objetivo", "Regras", "Exemplos", "Fora do escopo"})
     void everySectionIsRequired(String section) {
-        assertThat(SpecDraft.read(SPEC.replace("## " + section, "## Outra"), ANSWERS).problems())
+        assertThat(SpecDraft.read(SPEC.replace("## " + section, "## Outra"), ANSWERS, false).problems())
                 .contains("Seção \"## " + section + "\" ausente ou vazia");
     }
 
@@ -102,13 +102,23 @@ class SpecDraftTest {
                 .containsExactly("A origem \"resposta 3\" cita uma pergunta que não existe");
     }
 
+    /** O que a pessoa pediu ao recusar tem origem própria, que não existe antes de uma recusa. */
+    @Test
+    void correctionIsAnOriginOnlyAfterARejection() {
+        String spec = SPEC.replace("*(projeto)*", "*(correção)*");
+
+        assertThat(SpecDraft.read(spec, ANSWERS, true).problems()).isEmpty();
+        assertThat(SpecDraft.read(spec, ANSWERS, false).problems())
+                .containsExactly("A origem \"correção\" só existe depois de uma recusa");
+    }
+
     /** "Não precisa apagar" é uma resposta que vira limite, e não regra. */
     @Test
     void answerMayBeCitedOutsideTheScope() {
         String spec = SPEC.replace("pedido, resposta 1", "pedido")
                 .replace("Apagar categorias.", "Apagar categorias. *(resposta 1)*");
 
-        assertThat(SpecDraft.read(spec, ANSWERS).problems()).isEmpty();
+        assertThat(SpecDraft.read(spec, ANSWERS, false).problems()).isEmpty();
     }
 
     @Test
@@ -119,11 +129,11 @@ class SpecDraftTest {
 
     @Test
     void textWithoutASpecIsNotADraft() {
-        assertThat(SpecDraft.read("Não consegui.", List.of()).problems())
+        assertThat(SpecDraft.read("Não consegui.", List.of(), false).problems())
                 .contains("Falta o título, em uma linha que começa com \"# \"");
     }
 
     private static List<String> problems(String from, String to) {
-        return SpecDraft.read(SPEC.replace(from, to), ANSWERS).problems();
+        return SpecDraft.read(SPEC.replace(from, to), ANSWERS, false).problems();
     }
 }
