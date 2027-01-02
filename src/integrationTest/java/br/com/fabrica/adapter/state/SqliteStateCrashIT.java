@@ -25,6 +25,8 @@ class SqliteStateCrashIT {
 
     private static final Instant T0 = Instant.parse("2027-01-10T12:00:00Z");
     private static final int KILLS = 5;
+    private static final List<RunState> WORKING =
+            List.of(RunState.NEW, RunState.ASKING, RunState.SPECIFYING, RunState.PLANNING);
 
     @TempDir
     private Path folder;
@@ -49,8 +51,8 @@ class SqliteStateCrashIT {
                 assertThat(events.get(i).from()).isEqualTo(events.get(i - 1).to());
             }
             // O gasto só cresce nos passos de trabalho: criar, aprovar e recusar não gastam.
-            long working = events.stream().filter(event -> event.from() == RunState.NEW
-                    || event.from() == RunState.PLANNING).count();
+            long working = events.stream().filter(event -> event.from() != null
+                    && WORKING.contains(event.from())).count();
             assertThat(run.progress().spent().tokens()).isEqualTo(working);
             before = events.size();
         }
@@ -89,7 +91,7 @@ class SqliteStateCrashIT {
             // Com limite: se o outro comando falhar antes da largada, este não espera para sempre.
             start.await(30, TimeUnit.SECONDS);
             try {
-                state.save(run.moveTo(RunState.PLANNING, "começou", T0));
+                state.save(run.moveTo(RunState.ASKING, "começou", T0));
                 return true;
             } catch (IllegalStateException refused) {
                 return false;

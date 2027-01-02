@@ -1,5 +1,6 @@
 package br.com.fabrica.adapter.state;
 
+import br.com.fabrica.application.port.SpecRequests;
 import br.com.fabrica.application.port.StatePort;
 import br.com.fabrica.domain.Approval;
 import br.com.fabrica.domain.ContentHash;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.jspecify.annotations.Nullable;
@@ -57,6 +59,11 @@ public final class SqliteState implements StatePort {
         var dataSource = dataSource(absolute);
         Flyway.configure().dataSource(dataSource).load().migrate();
         return new SqliteState(dataSource);
+    }
+
+    /** Os pedidos de spec, guardados no mesmo arquivo. */
+    public SpecRequests specRequests() {
+        return new SqliteSpecRequests(jdbc, transaction);
     }
 
     private static DataSource dataSource(Path file) {
@@ -174,6 +181,13 @@ public final class SqliteState implements StatePort {
                     .param("id", id.toString())
                     .query((row, number) -> run(id, row, errors)).optional();
         });
+    }
+
+    @Override
+    public List<Run> all() {
+        // rowid segue a ordem em que as execuções foram criadas.
+        return jdbc.sql("select id from run order by rowid desc").query(String.class).list().stream()
+                .flatMap(id -> find(new RunId(UUID.fromString(id))).stream()).toList();
     }
 
     @Override

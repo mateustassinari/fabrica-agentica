@@ -14,15 +14,20 @@ import br.com.fabrica.domain.RunId;
 import br.com.fabrica.domain.RunState;
 import br.com.fabrica.domain.Spent;
 import br.com.fabrica.domain.StepResult;
+import br.com.fabrica.domain.StepResult.Answered;
 import br.com.fabrica.domain.StepResult.Approved;
 import br.com.fabrica.domain.StepResult.CodeWritten;
 import br.com.fabrica.domain.StepResult.Green;
 import br.com.fabrica.domain.StepResult.Planned;
 import br.com.fabrica.domain.StepResult.Prepared;
+import br.com.fabrica.domain.StepResult.QuestionsReady;
 import br.com.fabrica.domain.StepResult.Red;
 import br.com.fabrica.domain.StepResult.Rejected;
 import br.com.fabrica.domain.StepResult.Reported;
 import br.com.fabrica.domain.StepResult.Reviewed;
+import br.com.fabrica.domain.StepResult.SpecEdited;
+import br.com.fabrica.domain.StepResult.SpecWritten;
+import br.com.fabrica.domain.StepResult.StepInterrupted;
 import br.com.fabrica.domain.StepResult.TestsWritten;
 import br.com.fabrica.domain.Workflow;
 import java.time.Duration;
@@ -46,7 +51,7 @@ public abstract class StatePortContract {
         StatePort state = state();
         var id = RunId.random();
         var created = Run.start(id, "tarefa", T0);
-        var planning = created.run().moveTo(RunState.PLANNING, "começou", T0.plusSeconds(1));
+        var planning = created.run().moveTo(RunState.ASKING, "começou", T0.plusSeconds(1));
 
         state.save(created);
         state.save(planning);
@@ -70,13 +75,18 @@ public abstract class StatePortContract {
 
         for (StepResult result : List.of(
                 new Prepared(spent),
-                new Planned(draft, plan, spent),
+                new StepInterrupted("limite de uso", spent),
+                new QuestionsReady(2, spent),
+                new Answered(),
+                new SpecWritten(draft, spent),
                 new Approved(new Approval(Gate.SPEC, draft, "pessoa", T0)),
+                new Planned(plan, spent),
                 new Rejected("plano grande demais"),
-                new Planned(ContentHash.of("outro rascunho"), plan, spent),
+                new SpecEdited(ContentHash.of("outro rascunho")),
                 new Rejected("falta um caso"),
-                new Planned(spec, plan, spent),
+                new SpecWritten(spec, spent),
                 new Approved(new Approval(Gate.SPEC, spec, "pessoa", T0.plusNanos(123))),
+                new Planned(plan, spent),
                 new Approved(new Approval(Gate.PLAN, plan, "pessoa", T0.plusNanos(456))),
                 new TestsWritten(spent),
                 new CodeWritten(ContentHash.of("v1"), spent),
@@ -105,7 +115,7 @@ public abstract class StatePortContract {
         StatePort state = state();
         var created = Run.start(RunId.random(), "tarefa", T0);
         state.save(created);
-        var first = created.run().moveTo(RunState.PLANNING, "um comando", T0);
+        var first = created.run().moveTo(RunState.ASKING, "um comando", T0);
         var late = created.run().moveTo(RunState.FAILED, "outro comando, com a execução antiga", T0);
         state.save(first);
 
@@ -127,7 +137,7 @@ public abstract class StatePortContract {
 
     @Test
     void refusesToMoveARunThatWasNeverSaved() {
-        var moved = Run.start(RunId.random(), "tarefa", T0).run().moveTo(RunState.PLANNING, "começou", T0);
+        var moved = Run.start(RunId.random(), "tarefa", T0).run().moveTo(RunState.ASKING, "começou", T0);
 
         assertThatThrownBy(() -> state().save(moved)).isInstanceOf(IllegalStateException.class);
     }
@@ -143,6 +153,19 @@ public abstract class StatePortContract {
 
         assertThat(state.find(first.run().id())).contains(first.run());
         assertThat(state.events(second.run().id())).extracting(RunEvent::runId).containsExactly(second.run().id());
+    }
+
+    @Test
+    void listsEveryRunFromNewestToOldest() {
+        StatePort state = state();
+        var first = Run.start(RunId.random(), "uma", T0);
+        var second = Run.start(RunId.random(), "outra", T0);
+        state.save(first);
+        state.save(second);
+        var moved = first.run().moveTo(RunState.ASKING, "começou", T0);
+        state.save(moved);
+
+        assertThat(state.all()).containsExactly(second.run(), moved.run());
     }
 
     @Test

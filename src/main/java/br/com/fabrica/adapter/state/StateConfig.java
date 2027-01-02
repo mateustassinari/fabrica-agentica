@@ -1,6 +1,6 @@
 package br.com.fabrica.adapter.state;
 
-import br.com.fabrica.application.port.StatePort;
+import br.com.fabrica.application.port.SpecRequests;
 import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -13,7 +13,13 @@ class StateConfig {
 
     @Bean
     @Lazy
-    StatePort state(@Value("${fabrica.state.file}") Path file) {
+    SqliteState state(@Value("${fabrica.state.file}") Path file) {
         return SqliteState.open(file);
+    }
+
+    @Bean
+    @Lazy
+    SpecRequests specRequests(SqliteState state) {
+        return state.specRequests();
     }
 }

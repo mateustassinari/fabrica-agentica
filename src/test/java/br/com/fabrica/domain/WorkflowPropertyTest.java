@@ -2,17 +2,22 @@ package br.com.fabrica.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fabrica.domain.StepResult.Answered;
 import br.com.fabrica.domain.StepResult.Approved;
 import br.com.fabrica.domain.StepResult.CodeWritten;
 import br.com.fabrica.domain.StepResult.Green;
 import br.com.fabrica.domain.StepResult.InfrastructureFailed;
 import br.com.fabrica.domain.StepResult.Planned;
 import br.com.fabrica.domain.StepResult.Prepared;
+import br.com.fabrica.domain.StepResult.QuestionsReady;
 import br.com.fabrica.domain.StepResult.Red;
 import br.com.fabrica.domain.StepResult.Rejected;
 import br.com.fabrica.domain.StepResult.Reported;
 import br.com.fabrica.domain.StepResult.Reviewed;
 import br.com.fabrica.domain.StepResult.SecurityViolated;
+import br.com.fabrica.domain.StepResult.SpecEdited;
+import br.com.fabrica.domain.StepResult.SpecWritten;
+import br.com.fabrica.domain.StepResult.StepInterrupted;
 import br.com.fabrica.domain.StepResult.TestsWritten;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,6 +25,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.jetbrains.jetCheck.Generator;
 import org.jetbrains.jetCheck.IntDistribution;
 import org.jetbrains.jetCheck.PropertyChecker;
@@ -52,7 +58,7 @@ class WorkflowPropertyTest {
     private static final Generator<Scenario> SCENARIOS = Generator.from(data -> new Scenario(
             new Limits(data.generate(Generator.integers(0, 6)), data.generate(Generator.integers(50, 1_000)),
                     Duration.ofMinutes(data.generate(Generator.integers(20, 400)))),
-            data.generate(Generator.listsOf(IntDistribution.uniform(10, 60), CHOICES))));
+            data.generate(Generator.listsOf(IntDistribution.uniform(10, 80), CHOICES))));
 
     @Test
     void doneOnlyWithGreenVerificationOfTheFinalArtifact() {
@@ -80,7 +86,7 @@ class WorkflowPropertyTest {
                 var before = history.results.subList(0, i + 1);
                 var planned = before.stream().filter(Planned.class::isInstance).map(Planned.class::cast)
                         .toList().getLast();
-                assertThat(lastApproved(before, Gate.SPEC)).isEqualTo(planned.spec());
+                assertThat(lastApproved(before, Gate.SPEC)).isEqualTo(currentSpec(before));
                 assertThat(lastApproved(before, Gate.PLAN)).isEqualTo(planned.plan());
             }
         });
@@ -96,7 +102,8 @@ class WorkflowPropertyTest {
 
     @Test
     void noStepStartsWithoutBudget() {
-        var withModel = EnumSet.of(RunState.PLANNING, RunState.TESTGEN, RunState.BUILDING, RunState.FIXING);
+        var withModel = EnumSet.of(RunState.ASKING, RunState.SPECIFYING, RunState.PLANNING, RunState.TESTGEN,
+                RunState.BUILDING, RunState.FIXING);
         check(history -> {
             long tokens = 0;
             var time = Duration.ZERO;
@@ -152,6 +159,15 @@ class WorkflowPropertyTest {
         check(history -> history.runs.forEach(run -> seen.add(run.state())));
 
         assertThat(seen).containsExactlyInAnyOrder(RunState.values());
+    }
+
+    /** A última versão da spec, escrita pelo Planner ou editada pela pessoa. */
+    private static ContentHash currentSpec(List<StepResult> results) {
+        return results.stream().flatMap(result -> switch (result) {
+            case SpecWritten written -> Stream.of(written.spec());
+            case SpecEdited edited -> Stream.of(edited.spec());
+            default -> Stream.<ContentHash>empty();
+        }).toList().getLast();
     }
 
     private static ContentHash lastApproved(List<StepResult> results, Gate gate) {
@@ -212,9 +228,16 @@ class WorkflowPropertyTest {
             var progress = run.progress();
             return switch (state) {
                 case NEW -> new Prepared(spent);
-                case PLANNING -> new Planned(ContentHash.of("spec " + choice.content()),
-                        ContentHash.of("plano " + step), spent);
-                case AWAITING_SPEC_APPROVAL -> good ? approve(Gate.SPEC, progress.spec()) : new Rejected("não");
+                case ASKING -> choice.kind() > 90 ? new StepInterrupted("limite de uso", spent)
+                        : new QuestionsReady(choice.content(), spent);
+                case AWAITING_ANSWERS -> new Answered();
+                case SPECIFYING -> choice.kind() > 90 ? new StepInterrupted("limite de uso", spent)
+                        : new SpecWritten(ContentHash.of("spec " + choice.content()), spent);
+                case AWAITING_SPEC_APPROVAL -> choice.kind() > 80
+                        ? new SpecEdited(ContentHash.of("spec " + choice.content()))
+                        : good ? approve(Gate.SPEC, progress.spec()) : new Rejected("não");
+                case PLANNING -> choice.kind() > 80 ? new SpecEdited(ContentHash.of("spec " + choice.content()))
+                        : new Planned(ContentHash.of("plano " + step), spent);
                 case AWAITING_PLAN_APPROVAL -> good ? approve(Gate.PLAN, progress.plan()) : new Rejected("não");
                 case TESTGEN -> new TestsWritten(spent);
                 case BUILDING, FIXING -> new CodeWritten(ContentHash.of("código " + step), spent);

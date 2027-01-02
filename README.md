@@ -85,7 +85,7 @@ A cópia fica em `~/.fabrica/workspaces`, e o registro (resposta, passos, tokens
 
 ### Do pedido à spec
 
-`fabrica spec` transforma um pedido de uma frase no rascunho de uma spec ([ADR 14](docs/adr/0014-planner-pergunta-antes-da-spec.md)). O Planner lê o projeto, faz até 5 perguntas no terminal e escreve as regras. Quem não souber responder aperta Enter, e vale a sugestão.
+`fabrica spec` transforma um pedido de uma frase em uma spec aprovada por você ([ADR 14](docs/adr/0014-planner-pergunta-antes-da-spec.md)). O Planner lê o projeto, faz até 5 perguntas no terminal e escreve as regras. Quem não souber responder aperta Enter, e vale a sugestão.
 
 ```bash
 java -jar build/libs/fabrica-agentica.jar spec --target config/targets/parcel-tracking.properties \
@@ -99,7 +99,16 @@ Cada regra diz de onde veio, e o comando lista as suposições para você confer
 - **R-07** SE já existe uma transportadora com o mesmo CNPJ, ENTÃO O SISTEMA DEVE recusar o cadastro... *(suposição 2)*
 ```
 
-O Planner só lê: não altera o projeto nem roda comandos. A spec e as respostas ficam em `~/.fabrica/specs`. Depois de conferida, a spec serve para o `fabrica solo`.
+No fim, você aprova, recusa com um motivo ou deixa para depois. Antes de aprovar, pode corrigir o arquivo à mão: a aprovação vale para o texto exato que estiver nele. Se recusar, o Planner reescreve a partir do texto atual.
+
+Você pode parar em qualquer pergunta e continuar outro dia ([ADR 15](docs/adr/0015-spec-aprovada-antes-do-plano.md)):
+
+```bash
+java -jar build/libs/fabrica-agentica.jar runs
+java -jar build/libs/fabrica-agentica.jar resume
+```
+
+O Planner só lê: não altera o projeto nem roda comandos. A spec e as respostas ficam em `~/.fabrica/specs`. A spec aprovada serve para o `fabrica solo`.
 
 ### Um agente sozinho, com verificação automática
 

@@ -7,6 +7,7 @@ import br.com.fabrica.domain.RunId;
 import br.com.fabrica.domain.Transition;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,7 +15,7 @@ import java.util.Optional;
 /** Estado em memória: some quando o teste termina. */
 public final class InMemoryState implements StatePort {
 
-    private final Map<RunId, Run> runs = new HashMap<>();
+    private final Map<RunId, Run> runs = new LinkedHashMap<>();
     private final Map<RunId, List<RunEvent>> events = new HashMap<>();
 
     @Override
@@ -31,6 +32,11 @@ public final class InMemoryState implements StatePort {
     @Override
     public Optional<Run> find(RunId id) {
         return Optional.ofNullable(runs.get(id));
+    }
+
+    @Override
+    public List<Run> all() {
+        return List.copyOf(runs.values()).reversed();
     }
 
     @Override

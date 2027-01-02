@@ -22,7 +22,7 @@ public record SpecDraft(String text, List<Rule> rules) {
     /** Uma regra no formato errado, que passaria despercebida. */
     private static final Pattern RULE_LIKE = Pattern.compile("[-*] .*");
     private static final Pattern ORIGINS = Pattern.compile("\\*\\(([^()]*)\\)\\*");
-    private static final Pattern ORIGIN = Pattern.compile("pedido|projeto|suposição|(resposta|suposição) (\\d{1,3})");
+    private static final Pattern ORIGIN = Pattern.compile("pedido|projeto|suposição|correção|(resposta|suposição) (\\d{1,3})");
 
     public SpecDraft {
         rules = List.copyOf(rules);
@@ -63,8 +63,9 @@ public record SpecDraft(String text, List<Rule> rules) {
      * com quem aprova.
      *
      * @param answers as respostas, na ordem das perguntas; a primeira é a de número 1
+     * @param corrected a pessoa recusou uma versão anterior, e a origem {@code correção} pode aparecer
      */
-    public static Reading<SpecDraft> read(String answer, List<Answer> answers) {
+    public static Reading<SpecDraft> read(String answer, List<Answer> answers, boolean corrected) {
         String text = document(answer);
         List<String> problems = new ArrayList<>();
         if (!text.startsWith("# ")) {
@@ -82,6 +83,9 @@ public record SpecDraft(String text, List<Rule> rules) {
             cited.addAll(split(origins.group(1)));
         }
         checkOrigins(cited, answers, problems);
+        if (!corrected && cited.contains("correção")) {
+            problems.add("A origem \"correção\" só existe depois de uma recusa");
+        }
         return new Reading<>(new SpecDraft(text, rules), problems);
     }
 

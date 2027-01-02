@@ -1,7 +1,9 @@
 package br.com.fabrica;
 
 import br.com.fabrica.cli.FabricaCommand;
+import br.com.fabrica.cli.ResumeCommand;
 import br.com.fabrica.cli.RoundCommand;
+import br.com.fabrica.cli.RunsCommand;
 import br.com.fabrica.cli.ScoreCommand;
 import br.com.fabrica.cli.SoloCommand;
 import br.com.fabrica.cli.SpecCommand;
@@ -25,6 +27,8 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private final SpringCommandFactory factory;
     private final TryCommand tryCommand;
     private final SpecCommand specCommand;
+    private final ResumeCommand resumeCommand;
+    private final RunsCommand runsCommand;
     private final SoloCommand soloCommand;
     private final VerifyCommand verifyCommand;
     private final RoundCommand roundCommand;
@@ -32,12 +36,14 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     private int exitCode;
 
     public FabricaApplication(FabricaCommand command, SpringCommandFactory factory, TryCommand tryCommand,
-            SpecCommand specCommand, SoloCommand soloCommand, VerifyCommand verifyCommand, RoundCommand roundCommand,
-            ScoreCommand scoreCommand) {
+            SpecCommand specCommand, ResumeCommand resumeCommand, RunsCommand runsCommand, SoloCommand soloCommand,
+            VerifyCommand verifyCommand, RoundCommand roundCommand, ScoreCommand scoreCommand) {
         this.command = command;
         this.factory = factory;
         this.tryCommand = tryCommand;
         this.specCommand = specCommand;
+        this.resumeCommand = resumeCommand;
+        this.runsCommand = runsCommand;
         this.soloCommand = soloCommand;
         this.verifyCommand = verifyCommand;
         this.roundCommand = roundCommand;
@@ -51,6 +57,7 @@ public class FabricaApplication implements CommandLineRunner, ExitCodeGenerator 
     @Override
     public void run(String... args) {
         exitCode = new CommandLine(command, factory).addSubcommand(tryCommand).addSubcommand(specCommand)
+                .addSubcommand(resumeCommand).addSubcommand(runsCommand)
                 .addSubcommand(soloCommand).addSubcommand(verifyCommand).addSubcommand(roundCommand)
                 .addSubcommand(scoreCommand).execute(args);
     }

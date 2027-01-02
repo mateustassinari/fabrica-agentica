@@ -1,9 +1,7 @@
 package br.com.fabrica.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import br.com.fabrica.adapter.archive.FileSpecArchive;
 import br.com.fabrica.application.port.AgentPort;
 import br.com.fabrica.application.port.RepoPort;
 import br.com.fabrica.domain.Answer;
@@ -11,6 +9,7 @@ import br.com.fabrica.domain.Question;
 import br.com.fabrica.domain.Role;
 import br.com.fabrica.fake.FakeAgent;
 import br.com.fabrica.fake.FakeRepo;
+import br.com.fabrica.fake.SpecSamples;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -22,26 +21,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 class PlannerTest {
 
-    private static final String QUESTIONS = "PERGUNTA: Pode repetir o nome?\nSUGESTÃO: não";
-    private static final String SPEC = """
-            # Categorias
-
-            ## Objetivo
-
-            Guardar categorias.
-
-            ## Regras
-
-            - **R-01** O SISTEMA DEVE recusar nome repetido. *(suposição 1)*
-
-            ## Exemplos
-
-            A, A: 409
-
-            ## Fora do escopo
-
-            Apagar.
-            """;
+    private static final Question QUESTION = new Question("Pode repetir o nome?", "não");
+    private static final List<Answer> UNKNOWN = List.of(new Answer(QUESTION, "não sei"));
+    private static final long ENOUGH = 300_000;
 
     @TempDir
     private Path temp;
@@ -51,36 +33,47 @@ class PlannerTest {
 
     @Test
     void requestBecomesQuestionsAndThenASpec() {
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS).writes(Role.PLANNER, Map.of(), SPEC);
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION).writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
 
-        Planner.Asked asked = planner().ask(request(300_000));
-        Planner.Drafted drafted = planner().draft(request(300_000), asked, unknown(asked));
+        var asked = planner().ask(request(ENOUGH));
+        var drafted = planner().draft(request(ENOUGH), UNKNOWN, null);
 
-        assertThat(asked.questions()).containsExactly(new Question("Pode repetir o nome?", "não"));
-        assertThat(drafted.failure()).isEmpty();
-        assertThat(drafted.file()).hasFileName("spec.md").hasContent(SPEC.strip());
-        assertThat(drafted.file().resolveSibling("interview.md")).content().contains("quero cadastrar categorias");
-        assertThat(drafted.cost().tokens()).isEqualTo(2 * 6_300);
-        assertThat(drafted.records()).hasSize(2);
+        assertThat(asked.value()).containsExactly(QUESTION);
+        assertThat(drafted.succeeded()).isTrue();
+        assertThat(drafted.value().text()).isEqualTo(SpecSamples.SPEC);
+        assertThat(drafted.cost().tokens()).isEqualTo(6_300);
+        assertThat(drafted.records()).hasSize(1);
     }
 
     /** Quem escreve a spec precisa saber o que a pessoa não respondeu. */
     @Test
     void unansweredQuestionReachesTheAgentAsAnAssumption() {
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS).writes(Role.PLANNER, Map.of(), SPEC);
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.SPEC);
 
-        Planner.Asked asked = planner().ask(request(300_000));
-        planner().draft(request(300_000), asked, unknown(asked));
+        planner().draft(request(ENOUGH), UNKNOWN, null);
 
         assertThat(agent.requests().getLast().task()).contains("quero cadastrar categorias", "Pode repetir o nome?",
                 "Sugestão: não", "não soube responder", "Cite como: suposição 1");
     }
 
     @Test
-    void agentOnlyReadsAndNoCopyIsLeftOpen() {
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS);
+    void rejectedSpecAndItsReasonReachTheAgent() {
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.SPEC.replace("*(suposição 1)*", "*(suposição 1, correção)*"));
 
-        planner().ask(request(300_000));
+        var drafted = planner().draft(request(ENOUGH), UNKNOWN,
+                new Planner.Correction("# Spec que a pessoa editou", "só administradores podem cadastrar"));
+
+        assertThat(drafted.succeeded()).isTrue();
+        AgentPort.Request sent = agent.requests().getLast();
+        assertThat(sent.task()).contains("# Spec que a pessoa editou", "só administradores podem cadastrar");
+        assertThat(sent.instructions()).contains("mudando só o que o motivo pede");
+    }
+
+    @Test
+    void agentOnlyReadsAndNoCopyIsLeftOpen() {
+        agent.writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION);
+
+        planner().ask(request(ENOUGH));
 
         AgentPort.Request sent = agent.requests().getFirst();
         assertThat(sent.tools()).containsExactly("Read", "Glob", "Grep");
@@ -90,22 +83,24 @@ class PlannerTest {
     }
 
     @Test
-    void changedCopyIsAFailure() {
-        agent.writes(Role.PLANNER, Map.of("App.java", "class App {}"), QUESTIONS);
+    void changedCopyIsAViolation() {
+        agent.writes(Role.PLANNER, Map.of("App.java", "class App {}"), SpecSamples.QUESTION);
 
-        Planner.Asked asked = planner().ask(request(300_000));
+        var asked = planner().ask(request(ENOUGH));
 
+        assertThat(asked.violation()).isTrue();
         assertThat(asked.failure()).contains("só pode ler", "App.java");
-        assertThat(asked.questions()).isEmpty();
+        assertThat(asked.value()).isNull();
     }
 
     @Test
     void answerOutsideTheFormatIsCorrectedOnceWithoutTools() {
-        agent.writes(Role.PLANNER, Map.of(), "Pode repetir o nome?").writes(Role.PLANNER, Map.of(), QUESTIONS);
+        agent.writes(Role.PLANNER, Map.of(), "Pode repetir o nome?")
+                .writes(Role.PLANNER, Map.of(), SpecSamples.QUESTION);
 
-        Planner.Asked asked = planner().ask(request(300_000));
+        var asked = planner().ask(request(ENOUGH));
 
-        assertThat(asked.questions()).hasSize(1);
+        assertThat(asked.value()).hasSize(1);
         assertThat(asked.cost().tokens()).isEqualTo(2 * 6_300);
         AgentPort.Request repair = agent.requests().getLast();
         assertThat(repair.tools()).isEmpty();
@@ -113,31 +108,15 @@ class PlannerTest {
     }
 
     @Test
-    void specStillOutsideTheFormatIsKeptApart() {
-        String wrong = SPEC.replace("*(suposição 1)*", "");
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS).writes(Role.PLANNER, Map.of(), wrong)
-                .writes(Role.PLANNER, Map.of(), wrong);
+    void specStillOutsideTheFormatIsAFailureWithTheText() {
+        String wrong = SpecSamples.SPEC.replace("*(suposição 1)*", "");
+        agent.writes(Role.PLANNER, Map.of(), wrong).writes(Role.PLANNER, Map.of(), wrong);
 
-        Planner.Asked asked = planner().ask(request(300_000));
-        Planner.Drafted drafted = planner().draft(request(300_000), asked, unknown(asked));
+        var drafted = planner().draft(request(ENOUGH), UNKNOWN, null);
 
         assertThat(drafted.failure()).contains("R-01 não termina com a origem");
-        assertThat(drafted.file()).hasFileName("draft.md");
-        assertThat(drafted.records()).hasSize(3);
-    }
-
-    /** O gasto das perguntas conta, e as respostas da pessoa não se perdem. */
-    @Test
-    void draftDoesNotStartWithoutTokens() {
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS);
-
-        Planner.Asked asked = planner().ask(request(6_300));
-        Planner.Drafted drafted = planner().draft(request(6_300), asked, unknown(asked));
-
-        assertThat(drafted.failure()).contains("tokens esgotados", "6300 de 6300");
-        assertThat(drafted.draft()).isNull();
-        assertThat(agent.requests()).hasSize(1);
-        assertThat(temp.resolve("specs").resolve(asked.id().toString()).resolve("interview.md")).exists();
+        assertThat(drafted.value().text()).isEqualTo(wrong);
+        assertThat(drafted.records()).hasSize(2);
     }
 
     @Test
@@ -153,27 +132,16 @@ class PlannerTest {
         agent.answers(Role.PLANNER, new AgentPort.Result(AgentPort.Outcome.USAGE_LIMIT, "", AgentPort.Usage.NONE,
                 "modelo", "0.0.0", 1, Map.of(), "Limite de uso da conta atingido"));
 
-        assertThat(planner().ask(request(300_000)).failure()).isEqualTo("Limite de uso da conta atingido");
+        var asked = planner().ask(request(ENOUGH));
+
+        assertThat(asked.failure()).isEqualTo("Limite de uso da conta atingido");
+        assertThat(asked.violation()).isFalse();
         assertThat(trials).hasSize(1);
     }
 
-    @Test
-    void answersMustBelongToTheQuestions() {
-        agent.writes(Role.PLANNER, Map.of(), QUESTIONS);
-        Planner.Asked asked = planner().ask(request(300_000));
-
-        assertThatIllegalArgumentException().isThrownBy(() -> planner().draft(request(300_000), asked, List.of()));
-        assertThatIllegalArgumentException().isThrownBy(() -> planner().draft(request(300_000), asked,
-                List.of(new Answer(new Question("Outra?", "sim"), "sim"))));
-    }
-
-    private static List<Answer> unknown(Planner.Asked asked) {
-        return asked.questions().stream().map(question -> new Answer(question, "não sei")).toList();
-    }
-
-    private static Planner.Request request(long maxTokens) {
+    private static Planner.Request request(long tokensLeft) {
         return new Planner.Request(new RepoPort.Source(".", "inicio", null), "quero cadastrar categorias", "modelo",
-                Duration.ofMinutes(10), maxTokens);
+                Duration.ofMinutes(10), tokensLeft);
     }
 
     private Planner planner() {
@@ -181,6 +149,6 @@ class PlannerTest {
         return new Planner(repo, agent, trial -> {
             trials.add(trial);
             return temp.resolve("registro-" + trials.size());
-        }, new FileSpecArchive(temp.resolve("specs")), Clock.systemUTC());
+        }, Clock.systemUTC());
     }
 }

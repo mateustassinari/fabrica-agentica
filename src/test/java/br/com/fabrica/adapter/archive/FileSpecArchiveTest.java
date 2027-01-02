@@ -1,12 +1,14 @@
 package br.com.fabrica.adapter.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import br.com.fabrica.application.port.SpecArchive;
 import br.com.fabrica.domain.Answer;
 import br.com.fabrica.domain.Question;
 import br.com.fabrica.domain.RunId;
-import java.io.UncheckedIOException;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -31,18 +33,38 @@ class FileSpecArchiveTest {
                 "Resposta: pode", "Resposta: não soube responder");
     }
 
-    /** A pessoa pode ter corrigido a spec à mão. */
+    /** A pessoa pode ter corrigido a spec à mão: a reescrita é outro arquivo. */
     @Test
-    void savedSpecIsNeverOverwritten() {
+    void everyVersionIsANewFileAndTheLastOneCounts() throws IOException {
         var archive = new FileSpecArchive(temp);
-        Path spec = archive.saveDraft(id, "primeira", true);
+        assertThat(archive.latest(id)).isEmpty();
 
-        assertThatThrownBy(() -> archive.saveDraft(id, "segunda", true)).isInstanceOf(UncheckedIOException.class);
-        assertThat(spec).hasFileName("spec.md").hasContent("primeira");
+        Path first = archive.saveSpec(id, "primeira");
+        Files.writeString(first, "primeira, editada");
+        assertThat(archive.latest(id)).contains(new SpecArchive.Saved(first, "primeira, editada"));
+        Path second = archive.saveSpec(id, "segunda");
+
+        assertThat(first).hasFileName("spec.md").hasContent("primeira, editada");
+        assertThat(second).hasFileName("spec-2.md");
+        assertThat(archive.latest(id)).contains(new SpecArchive.Saved(second, "segunda"));
     }
 
     @Test
-    void invalidDraftHasAnotherName() {
-        assertThat(new FileSpecArchive(temp).saveDraft(id, "texto", false)).hasFileName("draft.md");
+    void invalidDraftIsNeverTheSpec() {
+        var archive = new FileSpecArchive(temp);
+
+        assertThat(archive.saveDraft(id, "texto")).hasFileName("draft.md");
+        assertThat(archive.latest(id)).isEmpty();
+    }
+
+    @Test
+    void runIsReservedForOneCommandAtATime() {
+        var archive = new FileSpecArchive(temp);
+        var lock = archive.lock(id);
+
+        assertThatIllegalStateException().isThrownBy(() -> archive.lock(id)).withMessageContaining("Outro comando");
+        archive.lock(RunId.random()).close();
+        lock.close();
+        archive.lock(id).close();
     }
 }

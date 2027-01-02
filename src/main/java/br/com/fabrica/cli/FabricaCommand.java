@@ -4,8 +4,8 @@ import org.springframework.stereotype.Component;
 import picocli.CommandLine.Command;
 
 /**
- * Comando raiz {@code fabrica}. Os subcomandos ({@code run}, {@code approve}, {@code resume},
- * {@code report}) entram conforme o orquestrador ganha cada parte.
+ * Comando raiz {@code fabrica}. Os subcomandos entram conforme o orquestrador ganha cada
+ * parte.
  */
 @Component
 @Command(

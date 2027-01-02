@@ -11,8 +11,14 @@ import java.util.Set;
  */
 public enum RunState {
     NEW,
-    PLANNING,
+    /** O Planner lê o projeto e prepara as perguntas (ADR 15). */
+    ASKING,
+    AWAITING_ANSWERS,
+    /** O Planner escreve a spec, ou a reescreve depois de uma recusa. */
+    SPECIFYING,
     AWAITING_SPEC_APPROVAL,
+    /** A spec está aprovada, e falta o plano técnico. */
+    PLANNING,
     AWAITING_PLAN_APPROVAL,
     TESTGEN,
     BUILDING,
@@ -34,10 +40,15 @@ public enum RunState {
     /** Os estados que podem vir depois deste. */
     public Set<RunState> next() {
         return switch (this) {
-            case NEW -> EnumSet.of(PLANNING, ABORTED, FAILED);
-            // Direto para a aprovação do plano quando a spec não mudou e já está aprovada.
+            case NEW -> EnumSet.of(ASKING, ABORTED, FAILED);
+            // Ficar no mesmo estado: o passo foi interrompido e pode ser refeito, sem perder o que foi gasto.
+            case ASKING -> EnumSet.of(ASKING, AWAITING_ANSWERS, SPECIFYING, ABORTED, FAILED, VIOLATION);
+            case AWAITING_ANSWERS -> EnumSet.of(SPECIFYING, ABORTED);
+            case SPECIFYING -> EnumSet.of(SPECIFYING, AWAITING_SPEC_APPROVAL, ABORTED, FAILED, VIOLATION);
+            // Ficar no mesmo estado: a pessoa editou a spec, e a versão a aprovar é outra.
+            case AWAITING_SPEC_APPROVAL -> EnumSet.of(AWAITING_SPEC_APPROVAL, PLANNING, SPECIFYING, ABORTED);
+            // De volta à aprovação da spec quando ela muda depois de aprovada.
             case PLANNING -> EnumSet.of(AWAITING_SPEC_APPROVAL, AWAITING_PLAN_APPROVAL, ABORTED, FAILED, VIOLATION);
-            case AWAITING_SPEC_APPROVAL -> EnumSet.of(AWAITING_PLAN_APPROVAL, PLANNING, ABORTED);
             case AWAITING_PLAN_APPROVAL -> EnumSet.of(TESTGEN, PLANNING, ABORTED);
             case TESTGEN -> EnumSet.of(BUILDING, ABORTED, FAILED, VIOLATION);
             case BUILDING, FIXING -> EnumSet.of(VERIFYING, ABORTED, FAILED, VIOLATION);
@@ -55,7 +66,7 @@ public enum RunState {
     /** Estados em que um papel usa o modelo: sem tokens, a execução não entra neles. */
     boolean usesModel() {
         return switch (this) {
-            case PLANNING, TESTGEN, BUILDING, FIXING -> true;
+            case ASKING, SPECIFYING, PLANNING, TESTGEN, BUILDING, FIXING -> true;
             default -> false;
         };
     }
