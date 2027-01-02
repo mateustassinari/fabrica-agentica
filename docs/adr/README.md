@@ -17,5 +17,6 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 11 | [O Verificador confere em uma cópia limpa e tem três respostas](0011-verificador.md) | Aceita | 30/12/2026 |
 | 12 | [Uma tentativa só acerta se todos os testes escondidos passarem](0012-rodada-e-testes-escondidos.md) | Aceita | 30/12/2026 |
 | 13 | [O projeto é compilado quando o agente termina, e não a cada arquivo](0013-compilar-so-no-fim.md) | Aceita | 30/12/2026 |
-| 14 | [O Planner lê o projeto, pergunta uma vez e mostra de onde veio cada regra](0014-planner-pergunta-antes-da-spec.md) | Aceita; limite de tokens alterado pelo ADR 15 | 1/1/2027 |
+| 14 | [O Planner lê o projeto, pergunta uma vez e mostra de onde veio cada regra](0014-planner-pergunta-antes-da-spec.md) | Aceita; limite de tokens alterado pelo ADR 15, e rodada única de perguntas, pelo ADR 16 | 1/1/2027 |
 | 15 | [A spec é aprovada antes do plano, e a execução espera pela pessoa sem ficar ligada](0015-spec-aprovada-antes-do-plano.md) | Aceita | 2/1/2027 |
+| 16 | [O Planner pode perguntar de novo, e a pessoa decide quando basta](0016-segunda-rodada-de-perguntas.md) | Aceita | 2/1/2027 |

@@ -56,7 +56,7 @@ class SpecCommandTest {
     /** Enter sem texto é "não sei": a regra aparece na lista de suposições. */
     @Test
     void answersAndApprovalInOneGo() {
-        plannerWrites(SpecSamples.TWO_QUESTIONS, SPEC);
+        plannerWrites(SpecSamples.TWO_QUESTIONS, "SEM PERGUNTAS", SPEC);
 
         assertThat(spec("pode, sim\n\ns\n")).isZero();
 
@@ -70,7 +70,7 @@ class SpecCommandTest {
     /** Sair no meio das perguntas não perde as respostas nem gasta tokens de novo. */
     @Test
     void resumeAsksOnlyWhatIsMissing() {
-        plannerWrites(SpecSamples.TWO_QUESTIONS, SPEC);
+        plannerWrites(SpecSamples.TWO_QUESTIONS, "SEM PERGUNTAS", SPEC);
 
         assertThat(spec("pode\n")).isEqualTo(3);
         assertThat(output.toString()).contains("Para continuar: fabrica resume "
@@ -78,9 +78,43 @@ class SpecCommandTest {
         output.getBuffer().setLength(0);
 
         assertThat(resume("\ns\n")).isZero();
-        assertThat(output.toString()).contains("Faltam 1 de 2", "2. Qual o tamanho máximo?")
+        assertThat(output.toString()).contains("Falta responder 1 de 2", "2. Qual o tamanho máximo?")
                 .doesNotContain("1. Pode repetir");
+        assertThat(agent.requests()).hasSize(3);
+    }
+
+    /** Quem usa decide quando basta: o que faltou vira suposição, sem outra rodada. */
+    @Test
+    void personCanStopTheQuestions() {
+        plannerWrites(SpecSamples.TWO_QUESTIONS, SPEC.replace("resposta 1", "suposição 1"));
+
+        assertThat(spec("/fim\ns\n")).isZero();
+
+        assertThat(output.toString()).contains("digite /fim", "2 pergunta(s) sem resposta").doesNotContain("2. Qual");
         assertThat(agent.requests()).hasSize(2);
+        assertThat(agent.requests().getLast().task()).contains("Cite como: suposição 1", "Cite como: suposição 2");
+    }
+
+    @Test
+    void personCanAskForMoreQuestions() {
+        plannerWrites(SpecSamples.QUESTION, SpecSamples.QUESTION, SpecSamples.QUESTION, "SEM PERGUNTAS",
+                SpecSamples.SPEC.replace("*(suposição 1)*", "*(resposta 1, resposta 2, resposta 3)*"));
+
+        assertThat(spec("a\nb\n/talvez\n/mais\nc\n/mais\ns\n")).isZero();
+
+        assertThat(output.toString()).contains("/mais para mais perguntas", "Não entendi: /talvez",
+                "Procurando mais dúvidas...", "Mais 1 pergunta(s)",
+                "3. Pode repetir o nome?", "Nenhuma dúvida a mais.");
+        assertThat(agent.requests()).hasSize(5);
+    }
+
+    /** Uma resposta que só começa com barra, como um endereço, continua sendo resposta. */
+    @Test
+    void slashAloneIsNotACommand() {
+        plannerWrites(SpecSamples.QUESTION, "SEM PERGUNTAS", SpecSamples.SPEC.replace("suposição 1", "resposta 1"));
+
+        assertThat(spec("/categorias\ns\n")).isZero();
+        assertThat(agent.requests().getLast().task()).contains("Resposta: /categorias");
     }
 
     @Test

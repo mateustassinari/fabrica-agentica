@@ -45,6 +45,18 @@ class PlannerTest {
         assertThat(drafted.records()).hasSize(1);
     }
 
+    @Test
+    void secondRoundReceivesTheAnswersAndAsksLess() {
+        agent.writes(Role.PLANNER, Map.of(), (SpecSamples.QUESTION + "\n").repeat(4))
+                .writes(Role.PLANNER, Map.of(), "SEM PERGUNTAS");
+
+        var asked = planner().askAgain(request(ENOUGH), List.of(new Answer(QUESTION, "não, e ela tem um código")), false);
+
+        assertThat(asked.value()).isEmpty();
+        assertThat(agent.requests().getFirst().task()).contains("não, e ela tem um código");
+        assertThat(agent.requests().getLast().task()).contains("São 4 perguntas, e o máximo é 3");
+    }
+
     /** Quem escreve a spec precisa saber o que a pessoa não respondeu. */
     @Test
     void unansweredQuestionReachesTheAgentAsAnAssumption() {

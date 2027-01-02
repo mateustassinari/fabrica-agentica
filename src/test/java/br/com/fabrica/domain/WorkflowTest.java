@@ -47,7 +47,7 @@ class WorkflowTest {
     void happyPathVisitsEveryStageInOrder() {
         var run = Run.start(RunId.random(), "tarefa", T0).run();
         var visited = new ArrayList<RunState>();
-        for (StepResult result : List.of(new Prepared(SMALL), new QuestionsReady(2, SMALL), new Answered(),
+        for (StepResult result : List.of(new Prepared(SMALL), new QuestionsReady(2, SMALL), new Answered(false),
                 new SpecWritten(SPEC, SMALL), approve(Gate.SPEC, SPEC), new Planned(PLAN, SMALL),
                 approve(Gate.PLAN, PLAN), new TestsWritten(SMALL), code(1), green(1), new Reviewed(SMALL),
                 new Reported(artifact(1), SMALL))) {
@@ -120,6 +120,14 @@ class WorkflowTest {
     void withoutQuestionsNobodyWaitsForAnswers() {
         assertThat(after(workflow, new Prepared(SMALL), new QuestionsReady(0, SMALL)).state())
                 .isEqualTo(RunState.SPECIFYING);
+    }
+
+    @Test
+    void answersMayOpenAnotherRoundOfQuestions() {
+        var again = after(workflow, new Prepared(SMALL), new QuestionsReady(2, SMALL), new Answered(true));
+
+        assertThat(again.state()).isEqualTo(RunState.ASKING);
+        assertThat(after(workflow, again, new QuestionsReady(0, SMALL)).state()).isEqualTo(RunState.SPECIFYING);
     }
 
     /** A pessoa edita e aprova: o que vale é o texto novo, e nada da versão anterior. */
@@ -289,7 +297,7 @@ class WorkflowTest {
         var progress = Progress.NONE.specified(SPEC).approved(approval(Gate.SPEC, SPEC)).planned(PLAN).built(artifact(1)).green();
         var run = new Run(RunId.random(), "tarefa", state, progress);
 
-        var accepted = Stream.of(new Prepared(SMALL), new QuestionsReady(1, SMALL), new Answered(),
+        var accepted = Stream.of(new Prepared(SMALL), new QuestionsReady(1, SMALL), new Answered(false),
                         new SpecWritten(SPEC, SMALL), new SpecEdited(SPEC), new StepInterrupted("limite", SMALL),
                         new Planned(PLAN, SMALL), approve(Gate.SPEC, SPEC),
                         approve(Gate.PLAN, PLAN), new Rejected("não"), new TestsWritten(SMALL), code(1), green(1),

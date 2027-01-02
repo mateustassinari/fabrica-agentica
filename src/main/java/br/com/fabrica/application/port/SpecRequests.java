@@ -33,22 +33,24 @@ public interface SpecRequests {
     /**
      * Uma pergunta e o que a pessoa respondeu.
      *
+     * @param round 1 para as perguntas sobre o pedido, 2 para as que as respostas abriram, e daí em diante
+     *     as que a pessoa pediu
      * @param answer {@code null} enquanto ela não respondeu; "não sei" também é uma resposta
      */
-    record Item(Question question, @Nullable Answer answer) {
+    record Item(int round, Question question, @Nullable Answer answer) {
     }
 
     void create(RunId id, Order order);
 
     Optional<Order> find(RunId id);
 
-    /** Troca as perguntas guardadas: se o passo for refeito, valem as novas. */
-    void saveQuestions(RunId id, List<Question> questions);
+    /** Guarda as perguntas de uma rodada, depois das anteriores. Se o passo for refeito, valem as novas. */
+    void saveQuestions(RunId id, int round, List<Question> questions);
 
     /**
      * Guarda uma resposta assim que ela é dada.
      *
-     * @param number a partir de 1
+     * @param number a partir de 1, contando todas as rodadas
      */
     void saveAnswer(RunId id, int number, Answer answer);
 

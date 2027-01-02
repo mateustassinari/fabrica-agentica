@@ -135,21 +135,22 @@ public record SpecDraft(String text, List<Rule> rules) {
                 int number = Integer.parseInt(matcher.group(2));
                 if (number < 1 || number > answers.size()) {
                     problems.add("A origem \"" + origin + "\" cita uma pergunta que não existe");
-                } else if (!origin.equals(origin(number, answers.get(number - 1)))) {
-                    problems.add("A origem \"" + origin + "\" deveria ser \"" + origin(number, answers.get(number - 1))
-                            + "\"");
+                } else if (matcher.group(1).equals("resposta") && !answers.get(number - 1).known()) {
+                    problems.add("A origem \"" + origin + "\" deveria ser \"suposição " + number
+                            + "\": a pessoa não soube responder");
                 }
             }
         }
         for (int number = 1; number <= answers.size(); number++) {
             String expected = origin(number, answers.get(number - 1));
-            if (!cited.contains(expected)) {
+            // Quem respondeu só uma parte pode ter a outra completada: as duas citações valem.
+            if (!cited.contains(expected) && !cited.contains("suposição " + number)) {
                 problems.add("Nada na spec cita \"" + expected + "\": a pergunta " + number + " ficou de fora");
             }
         }
     }
 
-    /** Como a spec cita uma pergunta: o que a pessoa não respondeu nunca aparece como resposta dela. */
+    /** A citação esperada de uma pergunta. O que a pessoa não respondeu nunca aparece como resposta dela. */
     public static String origin(int number, Answer answer) {
         return (answer.known() ? "resposta " : "suposição ") + number;
     }

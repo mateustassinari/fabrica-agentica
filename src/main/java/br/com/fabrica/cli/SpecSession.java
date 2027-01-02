@@ -28,6 +28,10 @@ final class SpecSession {
     static final int FAILED = 1;
     static final int WAITING = 3;
 
+    /** Comandos da pessoa no meio das perguntas. Com barra, para não parecerem uma resposta. */
+    private static final String STOP = "/fim";
+    private static final String MORE = "/mais";
+
     private final SpecWork work;
     private final BufferedReader input;
     private final PrintWriter out;
@@ -57,8 +61,15 @@ final class SpecSession {
         Run run = work.find(id);
         return switch (run.state()) {
             case ASKING -> {
-                say("Lendo o projeto para saber o que perguntar...");
-                yield step(id);
+                int rounds = work.rounds(id);
+                say(rounds == 0 ? "Lendo o projeto para saber o que perguntar..."
+                        : rounds < SpecWork.AUTOMATIC_ROUNDS ? "Vendo se as respostas abriram outra dúvida..."
+                        : "Procurando mais dúvidas...");
+                Integer exit = step(id);
+                if (exit == null && work.find(id).state() == RunState.SPECIFYING) {
+                    say("Nenhuma dúvida a mais.");
+                }
+                yield exit;
             }
             case AWAITING_ANSWERS -> interview(id) ? null : pause(id);
             case SPECIFYING -> {
@@ -106,10 +117,16 @@ final class SpecSession {
     /** Faz as perguntas que faltam. {@code false} se a entrada terminou antes. */
     private boolean interview(RunId id) throws IOException {
         List<SpecRequests.Item> items = work.interview(id);
-        long answered = items.stream().filter(item -> item.answer() != null).count();
-        say((answered == 0 ? items.size() + " pergunta(s)." : "Faltam " + (items.size() - answered) + " de "
-                + items.size() + " perguntas.")
-                + " Se não souber responder, aperte Enter: vale a sugestão, marcada como suposição.");
+        if (items.stream().allMatch(item -> item.answer() != null)) {
+            return finishRound(id);
+        }
+        int round = work.rounds(id);
+        long missing = items.stream().filter(item -> item.answer() == null).count();
+        boolean newRound = items.stream().noneMatch(item -> item.round() == round && item.answer() != null);
+        say((newRound ? (round == 1 ? "" : "Mais ") + missing + " pergunta(s)."
+                : "Falta responder " + missing + " de " + items.size() + " perguntas.")
+                + " Se não souber responder, aperte Enter: vale a sugestão, marcada como suposição. Para parar de "
+                + "responder e ir para a spec, digite " + STOP + ".");
         for (int number = 1; number <= items.size(); number++) {
             SpecRequests.Item item = items.get(number - 1);
             if (item.answer() != null) {
@@ -121,11 +138,50 @@ final class SpecSession {
             if (line == null) {
                 return false;
             }
+            if (line.strip().equalsIgnoreCase(STOP)) {
+                stopAsking(id, items, number);
+                return true;
+            }
             work.answer(id, number, new Answer(question, line));
         }
         say("");
-        work.finishAnswers(id);
-        return true;
+        return finishRound(id);
+    }
+
+    /** O que falta vira "não sei", e a spec é escrita sem outra rodada. */
+    private void stopAsking(RunId id, List<SpecRequests.Item> items, int from) {
+        int missing = 0;
+        for (int number = from; number <= items.size(); number++) {
+            if (items.get(number - 1).answer() == null) {
+                work.answer(id, number, new Answer(items.get(number - 1).question(), ""));
+                missing++;
+            }
+        }
+        say("%nCerto. %d pergunta(s) sem resposta: vale a sugestão, marcada como suposição.".formatted(missing));
+        work.finishAnswers(id, false);
+    }
+
+    /** Depois das rodadas automáticas, quem decide se há mais perguntas é a pessoa. */
+    private boolean finishRound(RunId id) throws IOException {
+        if (work.rounds(id) < SpecWork.AUTOMATIC_ROUNDS) {
+            work.finishAnswers(id, true);
+            return true;
+        }
+        while (true) {
+            String line = prompt("Enter para escrever a spec, ou " + MORE + " para mais perguntas: ");
+            if (line == null) {
+                return false;
+            }
+            if (line.isBlank() || line.strip().equalsIgnoreCase(STOP)) {
+                work.finishAnswers(id, false);
+                return true;
+            }
+            if (line.strip().equalsIgnoreCase(MORE)) {
+                work.finishAnswers(id, true);
+                return true;
+            }
+            say("Não entendi: " + line.strip());
+        }
     }
 
     /** Mostra a spec e pede a decisão. */
